@@ -3,25 +3,15 @@
  */
 package io.github.bitone.discofpv
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
@@ -37,20 +27,12 @@ class MapActivity : Activity() {
         /** Area downloaded ahead: the Disco's 2 km range... rounded down. */
         const val PREFETCH_RADIUS_M = 1500.0
         const val PICK_MAP_FILE = 1
-        const val LOCATION_PERMISSION = 2
-        /** A phone position older than this is looked for again. */
-        const val PHONE_FIX_MAX_AGE_MS = 2 * 60_000L
-        const val PHONE_FIX_TIMEOUT_MS = 30_000L
-        const val PREFS = "map_screen"
     }
-
-    /** What the preview is centred on, for its caption. */
-    private enum class Centre { DISCO, PHONE, COORDINATES, MOVED }
 
     private var settings = AppSettings()
     private var layer: TileLayer? = null
     private var layerSource: TileSource? = null
-    private var centre = Centre.DISCO
+    private var centre = MapCentre.How.DISCO
     /** The download in progress, if any. */
     private var prefetch: TileLayer.Prefetch? = null
     private val downloading get() = prefetch != null
@@ -58,7 +40,9 @@ class MapActivity : Activity() {
     private lateinit var preview: MapPreviewView
     private lateinit var caption: TextView
     private lateinit var status: TextView
-    private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    private val finder by lazy {
+        MapCentre(this, onFound = { p, how -> centreOn(p, how) }, onStatus = { caption.text = it })
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,7 +53,7 @@ class MapActivity : Activity() {
         status = findViewById(R.id.setting_download_status)
         preview.radiusMetres = PREFETCH_RADIUS_M
         preview.onMoved = { p ->
-            centre = Centre.MOVED
+            centre = MapCentre.How.MOVED
             saveCentre(p)
             showCaption()
         }
@@ -78,9 +62,9 @@ class MapActivity : Activity() {
         findViewById<Button>(R.id.setting_map_file).setOnClickListener { pickMapFile() }
         findViewById<Button>(R.id.map_zoom_in).setOnClickListener { zoomBy(1) }
         findViewById<Button>(R.id.map_zoom_out).setOnClickListener { zoomBy(-1) }
-        findViewById<Button>(R.id.map_center_disco).setOnClickListener { centreOnDisco(quiet = false) }
-        findViewById<Button>(R.id.map_center_phone).setOnClickListener { centreOnPhone() }
-        findViewById<Button>(R.id.map_center_coordinates).setOnClickListener { askCoordinates() }
+        findViewById<Button>(R.id.map_center_disco).setOnClickListener { finder.disco() }
+        findViewById<Button>(R.id.map_center_phone).setOnClickListener { finder.phone() }
+        findViewById<Button>(R.id.map_center_coordinates).setOnClickListener { finder.askCoordinates() }
         findViewById<Button>(R.id.map_download).setOnClickListener { if (downloading) stopDownload() else download() }
         restoreCentre()
         refresh()
@@ -89,6 +73,7 @@ class MapActivity : Activity() {
     override fun onDestroy() {
         // leaving the screen ends the download (the tiles fetched so far stay)
         prefetch?.cancel()
+        finder.close()
         layer?.close()
         super.onDestroy()
     }
@@ -210,28 +195,19 @@ class MapActivity : Activity() {
     // --- the preview's centre ---
 
     private fun restoreCentre() {
-        preview.zoom = prefs.getInt("zoom", MapPreviewView.DEFAULT_ZOOM)
-        centre = runCatching { Centre.valueOf(prefs.getString("centre", "") ?: "") }.getOrDefault(Centre.DISCO)
-        if (centre == Centre.DISCO && centreOnDisco(quiet = true)) return
-        if (prefs.contains("lat")) {
-            preview.center = GeoPoint(Double.fromBits(prefs.getLong("lat", 0)), Double.fromBits(prefs.getLong("lon", 0)))
-        } else {
-            centreOnDisco(quiet = true)
-        }
+        val saved = MapCentre.saved(this)
+        preview.zoom = saved?.zoom ?: MapPreviewView.DEFAULT_ZOOM
+        centre = saved?.how ?: MapCentre.How.DISCO
+        if (centre == MapCentre.How.DISCO && finder.disco(quiet = true)) return
+        if (saved != null) preview.center = saved.point else finder.disco(quiet = true)
     }
 
-    private fun saveCentre(p: GeoPoint) {
-        prefs.edit()
-            .putLong("lat", p.latitude.toBits())
-            .putLong("lon", p.longitude.toBits())
-            .putString("centre", centre.name)
-            .putInt("zoom", preview.zoom)
-            .apply()
-    }
+    private fun saveCentre(p: GeoPoint) = MapCentre.save(this, p, centre, preview.zoom)
 
-    private fun centreOn(p: GeoPoint, how: Centre) {
+    private fun centreOn(p: GeoPoint, how: MapCentre.How) {
         centre = how
         preview.center = p
+        preview.message = previewMessage()
         saveCentre(p)
         showCaption()
     }
@@ -242,8 +218,8 @@ class MapActivity : Activity() {
         val p = preview.center
         caption.text = when {
             p == null -> ""
-            centre == Centre.DISCO -> getString(R.string.map_center_at_disco, Coordinates.format(p))
-            centre == Centre.PHONE -> getString(R.string.map_center_at_phone, Coordinates.format(p))
+            centre == MapCentre.How.DISCO -> getString(R.string.map_center_at_disco, Coordinates.format(p))
+            centre == MapCentre.How.PHONE -> getString(R.string.map_center_at_phone, Coordinates.format(p))
             else -> getString(R.string.map_center_at, Coordinates.format(p))
         }
     }
@@ -253,147 +229,9 @@ class MapActivity : Activity() {
         preview.center?.let { saveCentre(it) }
     }
 
-    /** The Disco's last GPS position (saved as it flies); false if there is none. */
-    private fun centreOnDisco(quiet: Boolean): Boolean {
-        val fix = LastFixStore(this).load()
-        if (fix == null) {
-            if (!quiet) status.setText(R.string.last_fix_none)
-            return false
-        }
-        centreOn(fix.point, Centre.DISCO)
-        return true
-    }
-
-    /** Latitude and longitude typed or pasted (see [Coordinates]); the last ones are offered again. */
-    private fun askCoordinates() {
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val input = EditText(this).apply {
-            id = R.id.setting_coordinates_input
-            setText(prefs.getString("coordinates", ""))
-            hint = getString(R.string.coordinates_hint)
-            isSingleLine = true
-        }
-        val help = TextView(this, null, 0, R.style.SettingNote).apply {
-            setPadding(0, pad / 2, 0, 0)
-            setText(R.string.coordinates_help)
-        }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
-            addView(input)
-            addView(help)
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.coordinates_title)
-            .setView(box)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, null)
-            .create()
-        dialog.setOnShowListener {
-            // stays open on a typo, saying what it expects
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val text = input.text.toString()
-                val point = Coordinates.parse(text)
-                if (point == null) {
-                    help.setText(R.string.coordinates_invalid)
-                    help.setTextColor(getColor(R.color.accent))
-                } else {
-                    prefs.edit().putString("coordinates", text.trim()).apply()
-                    dialog.dismiss()
-                    centreOn(point, Centre.COORDINATES)
-                }
-            }
-        }
-        dialog.show()
-    }
-
-    /** This phone's own position: at the flying field, before the Disco is on. */
-    private fun centreOnPhone() {
-        val perms = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (perms.none { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
-            requestPermissions(perms, LOCATION_PERMISSION)
-            return
-        }
-        locatePhone()
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != LOCATION_PERMISSION) return
-        if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) locatePhone()
-        else caption.setText(R.string.download_no_permission)
-    }
-
-    /**
-     * Asks every enabled source at once (fused, network, GPS) and takes the
-     * first answer: a GPS alone can need minutes for a first fix after the
-     * permission is granted, where the network answers in a second. What
-     * happens shows under the preview, where the eyes are.
-     */
-    @Suppress("MissingPermission", "DEPRECATION")
-    private fun locatePhone() {
-        val lm = getSystemService(LocationManager::class.java)
-        val candidates = buildList {
-            if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
-            add(LocationManager.NETWORK_PROVIDER)
-            add(LocationManager.GPS_PROVIDER)
-        }
-        val providers = candidates.filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
-        if (providers.isEmpty()) {
-            caption.setText(R.string.download_no_location)
-            return
-        }
-        // a recent position is enough for a 1.5 km area
-        val recent = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
-            .filter { System.currentTimeMillis() - it.time < PHONE_FIX_MAX_AGE_MS }
-            .maxByOrNull { it.time }
-        if (recent != null) {
-            centreOn(GeoPoint(recent.latitude, recent.longitude), Centre.PHONE)
-            return
-        }
-        caption.setText(R.string.download_locating)
-        if (layerSource != null) preview.message = getString(R.string.download_locating)
-        val main = Handler(Looper.getMainLooper())
-        val cancels = mutableListOf<() -> Unit>()
-        var waiting = providers.size
-        var answered = false
-        fun finish(loc: Location?) {
-            answered = true
-            main.removeCallbacksAndMessages(null)
-            cancels.forEach { runCatching { it() } }
-            if (isDestroyed) return
-            preview.message = previewMessage()
-            if (loc == null) caption.setText(R.string.download_no_location)
-            else centreOn(GeoPoint(loc.latitude, loc.longitude), Centre.PHONE)
-        }
-        fun answer(loc: Location?) {
-            if (answered) return
-            if (loc != null) finish(loc)
-            else if (--waiting == 0) finish(null)
-        }
-        for (provider in providers) {
-            try {
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val cancel = android.os.CancellationSignal()
-                    cancels += { cancel.cancel() }
-                    lm.getCurrentLocation(provider, cancel, mainExecutor) { answer(it) }
-                } else {
-                    val listener = object : LocationListener {
-                        override fun onLocationChanged(location: Location) = answer(location)
-                        @Deprecated("Deprecated in Java")
-                        override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
-                        override fun onProviderEnabled(p: String) {}
-                        override fun onProviderDisabled(p: String) {}
-                    }
-                    cancels += { lm.removeUpdates(listener) }
-                    lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-                }
-            } catch (e: Exception) {
-                // e.g. GPS refused with the approximate permission only (before Android 12)
-                answer(null)
-            }
-        }
-        if (!answered) main.postDelayed({ if (!answered) finish(null) }, PHONE_FIX_TIMEOUT_MS)
+        finder.onPermissionResult(requestCode, grantResults)
     }
 
     // --- the download ---

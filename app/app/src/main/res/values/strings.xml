@@ -35,7 +35,7 @@
     <string name="download_locating">Looking for this phone\'s position…</string>
     <string name="download_no_location">No position from this phone: turn its location on, or type the coordinates</string>
     <string name="download_no_permission">Without the location permission, type the coordinates instead</string>
-    <string name="coordinates_title">Download the map around</string>
+    <string name="coordinates_title">Centre the map on</string>
     <string name="coordinates_hint">45.1885, 5.7245</string>
     <string name="coordinates_help">Latitude and longitude: decimal (45.1885, 5.7245), degrees minutes seconds (45°11\'18.6\"N 5°43\'28.2\"E), or a map link (geo:, Google Maps, OpenStreetMap).</string>
     <string name="coordinates_invalid">Not a position: latitude then longitude, e.g. 45.1885, 5.7245</string>
@@ -176,13 +176,21 @@
     <!-- flight plans (FlightPlanActivity) -->
     <string name="plan_button">Flight plan</string>
     <string name="plan_title">Flight plan</string>
-    <string name="plan_hint">Tap the map to add a waypoint; drag it to move around. Tap a waypoint in the list to change its height or remove it.</string>
-    <string name="plan_no_position">No position yet: connect the Disco with a GPS fix.</string>
+    <string name="plan_hint">Tap the map to add a waypoint; drag it to move around. The map starts where the Map screen was centred, so a plan can be drawn before the Disco is on. Tap a waypoint in the list to change its height or remove it.</string>
+    <string name="plan_no_position">No position yet</string>
+    <string name="plan_no_position_hint">No position yet: centre the map on this phone or on typed coordinates (Lat, lon), or connect the Disco.</string>
     <string name="plan_center_disco">Disco</string>
+    <string name="plan_center_phone">Phone</string>
+    <string name="plan_center_coordinates">Lat, lon</string>
     <string name="plan_no_background">No map background: choose one in Settings, Map.</string>
     <string name="plan_undo">Undo</string>
     <string name="plan_empty">No waypoint yet.</string>
-    <string name="plan_summary">%1$d waypoints, %2$s, about %3$s at cruise speed (no wind)</string>
+    <string name="plan_summary">%1$s, %2$s, about %3$s at cruise speed (no wind)</string>
+    <string name="plan_summary_no_home">%1$s, %2$s between them; the way from and back to the take-off point counts once the Disco is connected</string>
+    <plurals name="plan_waypoints">
+        <item quantity="one">%d waypoint</item>
+        <item quantity="other">%d waypoints</item>
+    </plurals>
     <string name="plan_end">At the end: %1$s</string>
     <string name="plan_end_home">return home and circle</string>
     <string name="plan_end_land">land there</string>

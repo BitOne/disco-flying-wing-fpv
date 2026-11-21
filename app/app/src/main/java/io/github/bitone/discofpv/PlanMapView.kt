@@ -46,6 +46,8 @@ class PlanMapView @JvmOverloads constructor(
     var message = ""
         set(value) { field = value; invalidate() }
     var onTap: ((GeoPoint) -> Unit)? = null
+    /** Called when a drag ends, with the new centre. */
+    var onMoved: ((GeoPoint) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
     private val tileScale = (density / 2f).coerceAtLeast(1f)
@@ -205,7 +207,7 @@ class PlanMapView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
-                if (!dragged) onTap?.invoke(geo(event.x, event.y, c))
+                if (!dragged) onTap?.invoke(geo(event.x, event.y, c)) else center?.let { onMoved?.invoke(it) }
                 performClick()
             }
             MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)

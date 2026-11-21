@@ -2441,6 +2441,15 @@ airspeed against the GPS on a calm day.
   real Disco may also refuse with WAYPOINT_BEYOND_GEOFENCE.
 - Test gotcha: the e2e runner's scrolling searches swipe over the screen
   and drag the map; the scenario taps the map before any scrolling step.
+- Planning without a Disco: the plan screen and the Map screen share one
+  centre (`MapCentre`, kept in the `map_screen` preferences) and the same
+  ways to set it: the Disco's last position, this phone (location
+  permission), typed or pasted coordinates. A plan opens on its first
+  waypoint; else on a connected Disco's live fix until the pilot places
+  the map (a live fix isn't saved, so typed coordinates for another field
+  survive); else on the shared centre; else on the last fix. The
+  coordinates dialog selects the last coordinates it offers, so typing
+  replaces them. Scenario: `app-plan-no-disco`.
 - Not done: the SITL path (the bridge would turn the plan into an
   ArduPilot mission). To check on the bench: that the Disco accepts the
   take-off item (FreeFlight's plans start with one).

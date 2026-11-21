@@ -48,6 +48,13 @@ class FlightPlanActivity : Activity() {
     private var geofence: Geofence? = null
     private var landed = true
     private var discoPosition: GeoPoint? = null
+    private var centreHow: MapCentre.How? = null
+    /** The pilot placed the map (or the plan has waypoints): a Disco fix no longer moves it. */
+    private var chosen = false
+    private lateinit var caption: TextView
+    private val finder by lazy {
+        MapCentre(this, onFound = { p, how -> centreOn(p, how) }, onStatus = { caption.text = it })
+    }
     private var homePosition: GeoPoint? = null
     /** Start once the upload is done. */
     private var startAfterUpload = false
@@ -82,19 +89,28 @@ class FlightPlanActivity : Activity() {
             noPosition = getString(R.string.plan_no_position)
             message = getString(R.string.plan_no_background)
             onTap = { p -> addWaypoint(p) }
+            onMoved = { p -> centreOn(p, MapCentre.How.MOVED) }
         }
         place(map, 12, px(340))
-        val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for ((label, action) in listOf(
-            getString(R.string.minus) to { map.zoom = map.zoom - 1 },
-            getString(R.string.plus) to { map.zoom = map.zoom + 1 },
-            getString(R.string.plan_center_disco) to { (discoPosition ?: homePosition)?.let { map.center = it } },
-            getString(R.string.plan_undo) to { setPlan(plan.copy(waypoints = plan.waypoints.dropLast(1))) },
-        )) {
-            zoomRow.addView(button(label) { action() },
-                LinearLayout.LayoutParams(0, px(44), 1f).apply { marginEnd = px(4) })
+        fun row(vararg actions: Pair<String, () -> Unit>) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for ((label, action) in actions) {
+                addView(button(label) { action() },
+                    LinearLayout.LayoutParams(0, px(44), 1f).apply { marginEnd = px(4) })
+            }
         }
-        place(zoomRow, 8)
+        place(row(
+            getString(R.string.minus) to { zoomBy(-1) },
+            getString(R.string.plus) to { zoomBy(1) },
+            getString(R.string.plan_undo) to { setPlan(plan.copy(waypoints = plan.waypoints.dropLast(1))) },
+        ), 8)
+        // the same ways to find the field as the map screen: no Disco needed
+        place(row(
+            getString(R.string.plan_center_disco) to { centreOnDisco() },
+            getString(R.string.plan_center_phone) to { finder.phone() },
+            getString(R.string.plan_center_coordinates) to { finder.askCoordinates() },
+        ), 4)
+        caption = TextView(this, null, 0, R.style.SettingNote).also { place(it, 4) }
         summary = TextView(this, null, 0, R.style.Card).also { place(it, 12) }
         warnings = TextView(this, null, 0, R.style.SettingNote).apply {
             setTextColor(getColor(R.color.accent))
@@ -118,12 +134,17 @@ class FlightPlanActivity : Activity() {
             layer = TileLayer(this, src) { map.postInvalidate() }
             map.tiles = layer
         }
-        // the plan where it is; else the Disco once it reports (below); else
-        // where it was last seen, without a Disco
-        map.center = plan.waypoints.firstOrNull()?.point
+        // the plan where it is; else the connected Disco once it reports
+        // (below); else where the map screen (or this one) was last
+        // centred; else where the Disco was last seen
+        val saved = MapCentre.saved(this)
+        saved?.zoom?.let { map.zoom = it }
+        chosen = plan.waypoints.isNotEmpty()
+        map.center = plan.waypoints.firstOrNull()?.point ?: saved?.point
         if (intent.getStringExtra(DroneScreenActivity.EXTRA_DRONE_UID) == null) {
             map.center = map.center ?: LastFixStore(this).load()?.point
         }
+        showCaption(saved?.how)
         intent.getStringExtra(DroneScreenActivity.EXTRA_DRONE_UID)?.let { uid ->
             val sdk = ManagedGroundSdk.obtainSession(this)
             groundSdk = sdk
@@ -143,17 +164,59 @@ class FlightPlanActivity : Activity() {
             val l = g?.lastKnownLocation()
             discoPosition = if (g?.isFixed == true && l != null) GeoPoint(l.latitude, l.longitude) else null
             map.disco = discoPosition
-            if (map.center == null) map.center = discoPosition
+            if (!chosen) discoPosition?.let { showDisco(it) }
         }
         refs += drone.getPilotingItf(ReturnHomePilotingItf::class.java) { r ->
             homePosition = r?.homeLocation?.let { GeoPoint(it.latitude, it.longitude) }
             map.home = homePosition
-            if (map.center == null) map.center = homePosition
+            if (!chosen && discoPosition == null) homePosition?.let { showDisco(it) }
             render()
         }
     }
 
+    /** The live Disco (or its home); else its last saved position. */
+    private fun centreOnDisco() {
+        val live = discoPosition ?: homePosition
+        if (live != null) centreOn(live, MapCentre.How.DISCO) else finder.disco()
+    }
+
+    /** The connected Disco, before the pilot chose a place: not saved, the field may be elsewhere. */
+    private fun showDisco(p: GeoPoint) {
+        map.center = p
+        showCaption(MapCentre.How.DISCO)
+    }
+
+    /** Centres the map, and the map screen with it (one shared centre). */
+    private fun centreOn(p: GeoPoint, how: MapCentre.How) {
+        chosen = true
+        map.center = p
+        MapCentre.save(this, p, how, map.zoom)
+        showCaption(how)
+    }
+
+    private fun zoomBy(step: Int) {
+        map.zoom = map.zoom + step
+        if (chosen) map.center?.let { MapCentre.save(this, it, centreHow ?: MapCentre.How.MOVED, map.zoom) }
+    }
+
+    private fun showCaption(how: MapCentre.How?) {
+        centreHow = how
+        val p = map.center
+        caption.text = when {
+            p == null -> getString(R.string.plan_no_position_hint)
+            how == MapCentre.How.DISCO -> getString(R.string.map_center_at_disco, Coordinates.format(p))
+            how == MapCentre.How.PHONE -> getString(R.string.map_center_at_phone, Coordinates.format(p))
+            else -> getString(R.string.map_center_at, Coordinates.format(p))
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        finder.onPermissionResult(requestCode, grantResults)
+    }
+
     override fun onDestroy() {
+        finder.close()
         refs.forEach { it.close() }
         layer?.close()
         super.onDestroy()
@@ -184,9 +247,13 @@ class FlightPlanActivity : Activity() {
     private fun render() {
         val home = homePosition ?: discoPosition
         val length = plan.length(home)
-        summary.text = if (plan.waypoints.isEmpty()) getString(R.string.plan_empty)
-        else getString(R.string.plan_summary, plan.waypoints.size, HudFormat.distance(length),
-            FlightTrack.duration((length / FlightEstimator.DEFAULT_CRUISE).toLong()))
+        val count = resources.getQuantityString(R.plurals.plan_waypoints, plan.waypoints.size, plan.waypoints.size)
+        summary.text = when {
+            plan.waypoints.isEmpty() -> getString(R.string.plan_empty)
+            home == null -> getString(R.string.plan_summary_no_home, count, HudFormat.distance(length))
+            else -> getString(R.string.plan_summary, count, HudFormat.distance(length),
+                FlightTrack.duration((length / FlightEstimator.DEFAULT_CRUISE).toLong()))
+        }
         val g = geofence
         val problems = plan.problems(home, g?.maxAltitude()?.value, g?.maxDistance()?.value,
             g?.mode()?.value == Geofence.Mode.CYLINDER)

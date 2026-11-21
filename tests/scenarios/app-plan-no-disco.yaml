@@ -1,0 +1,49 @@
+name: Disco FPV flight plan drawn without a Disco
+description: >
+  Needs `make emu` (no Disco connected). The Flight plan screen starts
+  where the Map screen was centred (typed coordinates there), so a plan
+  can be drawn at home; it has the Map screen's ways to place the map too
+  (this phone, coordinates, the Disco's last position), and a place
+  chosen here is where the Map screen opens next.
+app:
+  package: io.github.bitone.discofpv
+  activity: .MainActivity
+steps:
+  - send: [drone_link lost]
+  - shell: run-as io.github.bitone.discofpv rm -f shared_prefs/flight_plan.xml shared_prefs/map_screen.xml shared_prefs/last_fix.xml
+  - restart_app
+  # nowhere yet
+  - tap_text: Flight plan
+  - expect_texts: ["No position yet: centre the map on this phone"]
+  - back
+  # coordinates on the Map screen
+  - tap_text: Settings
+  - tap_text: "Map: "
+  - tap_text: "Coordinates…"
+  - wait: 1500
+  - shell: "input text '45.2,5.73'"
+  - tap_text: OK
+  - expect_texts: ["Around 45.20000, 5.73000"]
+  - back
+  - back
+  # the plan starts there and takes waypoints without a Disco
+  - tap_text: Flight plan
+  - expect_texts: ["Around 45.20000, 5.73000", "No waypoint yet."]
+  - tap: [0.5, 0.3]
+  - expect_texts: ["1 waypoint, 0 m between them; the way from and back"]
+  - screenshot: plan-no-disco
+  # coordinates typed here: the Map screen follows
+  - tap_text: "Lat, lon"
+  - wait: 1500
+  # the last coordinates are offered again, selected: typing replaces them
+  - expect_texts: ["45.2,5.73"]
+  - shell: "input text 'geo:45.1885,5.7245'"
+  - tap_text: OK
+  - expect_texts: ["Around 45.18850, 5.72450"]
+  - tap_text: Undo
+  - expect_texts: ["No waypoint yet."]
+  - back
+  - tap_text: Settings
+  - tap_text: "Map: "
+  - expect_texts: ["Around 45.18850, 5.72450"]
+  - shell: run-as io.github.bitone.discofpv rm -f shared_prefs/flight_plan.xml shared_prefs/map_screen.xml

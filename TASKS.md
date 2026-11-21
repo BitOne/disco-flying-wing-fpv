@@ -687,7 +687,9 @@ From `NOTES.md` section 40 (web research) and the user's go-ahead.
   HUD; browse, download (progress, cancel), delete; free space checked.
 - [x] **T9.7 Wind estimate and battery to get home** on the HUD.
 - [x] **T9.8 Flight plan editor** (free): waypoints on the offline map,
-  MAVLink file upload, start/pause/stop; fake and SITL scenarios.
+  MAVLink file upload, start/pause/stop; fake and SITL scenarios. Drawn
+  without a Disco too, centred like the Map screen (this phone, typed
+  coordinates, last fix; one shared centre).
   Left: the SITL route (the bridge turning the plan into an ArduPilot
   mission), and the bench check of the Disco's take-off item.
 - [x] **T9.9 Firmware update from a local file**, checksum checked.
