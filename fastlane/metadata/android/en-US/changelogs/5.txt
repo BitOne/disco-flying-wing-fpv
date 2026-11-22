@@ -1,0 +1,5 @@
+- Flight plans: several plans saved on the phone, opened, renamed, duplicated, deleted, exported as a QGroundControl .plan file.
+- Flight plans without a Disco: the map centres on this phone or typed coordinates.
+- At each waypoint: a speed, circling for a while, video or photos on or off.
+- A plan for another field, or beyond the flying zone, is refused before the start.
+- The choice of what the Disco does if the link is lost during a plan.

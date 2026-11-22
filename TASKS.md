@@ -615,7 +615,8 @@ From `NOTES.md` section 29 (ranked risks) and section 28 (measurements).
   phone temperature and battery soak test (30 minutes, `dumpsys
   thermalservice`).
 - [ ] **T8.6 Bench session** (propellers off), then the first flight, as
-  listed in `NOTES.md` section 29.
+  listed in `NOTES.md` section 29; the full list with what was built
+  since is `docs/BENCH.md`.
 
 - [x] **T8.7 Crashes in the simulator** (user request, section 30): the
   bridge detects impacts and slides to a stop: MOTOR CUT OUT, LANDED; a

@@ -2642,6 +2642,21 @@ many waypoints, terrain). Recommended:
   the flying Disco and rewrote the caption on every GPS update; now it
   centres on the Disco once.
 
+### Release 0.3.0 (2026-11-22), and the bench list
+
+Built with `make release` (same signing certificate, SHA-256
+1ef591703516315a4083909cae2328cfe1b3ab0140dfd2f29700658bf28c7d0c),
+versionCode 5. Smoke test of the release on the emulator (no debug
+bridge, so no Disco): `app-plan-no-disco` without its `run-as` cleanups,
+then the plan menu (Rename, Duplicate, Export), passes.
+
+`docs/BENCH.md` gathers what only the real hardware can tell: section
+29's checklist, the open bench points of T8.3, T8.5, T8.8, T9.1, T9.2,
+T9.6, and the flight plan steps (whether the Disco takes the file with
+speed, circling and photos, its waypoint limit, the link-loss setting).
+Since section 29 the app does send flight commands: a plan start takes
+off, and the Disco settings, Wi-Fi and RC screens write to the Disco.
+
 Sources: QGC plan file format
 (https://docs.qgroundcontrol.com/master/en/qgc-dev-guide/file_formats/plan.html),
 QGC Plan view
