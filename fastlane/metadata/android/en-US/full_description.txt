@@ -17,7 +17,7 @@
 
 <p><b>Free features FreeFlight sold or lost</b></p>
 <ul>
-<li>Flight plans: tap waypoints on the map, set their height, upload and fly, pause and resume.</li>
+<li>Flight plans: tap waypoints on the map, set their height, speed, circling time and camera; keep several plans; export them as QGroundControl plans; upload and fly, pause and resume.</li>
 <li>Every flight recorded on the phone, with total flight time; export as GPX, KML (Google Earth) or CSV.</li>
 <li>Photos and videos on the Disco: list, download to the gallery, delete.</li>
 </ul>

@@ -2,16 +2,18 @@ name: Disco FPV plans a flight, and the Disco flies it
 description: >
   Needs `make fake` (with rig/disco-ftp), `make video` and `make emu`. On
   the Flight plan screen, two waypoints tapped on the map around the
-  Disco, the first one's height changed; uploaded (MAVLink file, FTP port
-  61 through the controller) and started: the fake Disco takes off, flies
-  the waypoints from the file, reports each one (MissionItemExecuted) and
-  returns home at the end (T9.8).
+  Disco; at the first, a height, a speed and photos every 2 s; at the
+  second, circling 20 s and the photos stopped (steps the Disco's
+  firmware plays). Uploaded (MAVLink file, FTP port 61 through the
+  controller) and started: the fake Disco takes off, flies the waypoints
+  from the file at the speed set, takes the photos, reports each step
+  (MissionItemExecuted) and returns home at the end (T9.8).
 app:
   package: io.github.bitone.discofpv
   activity: .MainActivity
 steps:
-  - shell: run-as io.github.bitone.discofpv rm -f shared_prefs/flight_plan.xml
-  - send: [sim internal, drone_link ok, flying_state landed, battery 95, satellites 12,
+  - shell: run-as io.github.bitone.discofpv rm -rf shared_prefs/flight_plan.xml shared_prefs/flight_plans.xml shared_prefs/map_screen.xml files/plans
+  - send: [media_clear, sim internal, drone_link ok, flying_state landed, battery 95, satellites 12,
       home 45.1885 5.7245 250, gps 45.1885 5.7245 250]
   - restart_app
   - expect_texts: ["DISCO-FAKE01 (DISCO): CONNECTED"]
@@ -20,20 +22,49 @@ steps:
   # no scrolling search before the taps: its swipes would drag the map
   - expect_texts: ["No waypoint yet."]
   - screenshot: plan-empty
-  # two waypoints tapped on the map, north and north-east of the Disco
-  - tap: [0.5, 0.3]
-  - tap: [0.75, 0.38]
+  # zoomed out twice: a plan reaching 2.8 km, beyond the Disco's range, is refused
+  - tap_text: "−"
+  - tap_text: "−"
+  - tap: [0.5, 0.45]
+  - tap: [0.75, 0.53]
+  - expect_texts: ["2 waypoints, "]
+  - tap_text: Upload and start
+  - expect_texts: ["Not started", "beyond its range (2.0 km)"]
+  - tap_text: OK
+  - tap_text: Undo
+  - tap_text: Undo
+  - expect_texts: ["No waypoint yet."]
+  # the screen opened again: at the top, the map on the Disco
+  - back
+  - tap_text: Flight plan
+  - expect_texts: ["No waypoint yet."]
+  # zoomed out once: two waypoints north and east of the Disco, about 1 km away
+  - tap_text: "−"
+  - tap: [0.5, 0.45]
+  - tap: [0.75, 0.53]
   - expect_texts: ["2 waypoints, "]
   - screenshot: plan-tapped
+  # the first: 60 m, 15 m/s, photos every 2 s
   - tap_text: "1. "
-  - tap_text: "80"
-  - shell: input keyevent KEYCODE_MOVE_END 67 67
+  - tap_id: plan_wp_altitude
   - shell: input text 60
+  - tap_id: plan_wp_speed
+  - shell: input text 15
+  - tap_text: Take photos
+  - screenshot: plan-waypoint
   - tap_text: OK
-  - expect_texts: [", 60 m"]
+  - expect_texts: [", 60 m, 15 m/s, photos every 2 s"]
+  # the second: circling 20 s, photos stopped
+  - tap_text: "2. "
+  - tap_id: plan_wp_circle
+  - shell: input text 20
+  - tap_text: Stop the photos
+  - tap_text: OK
+  - expect_texts: [", 80 m, circle 20 s, photos off"]
   - screenshot: plan
   - tap_text: Upload and start
-  - expect_texts: ["The Disco takes off by itself"]
+  # the first waypoint over 500 m away: asked
+  - expect_texts: ["from the Disco. Is this the right plan?", "The Disco takes off by itself"]
   - tap_text: Start
   # the file through the controller, the take-off, the waypoints, home
   - expect_fake: fp=1
@@ -41,10 +72,18 @@ steps:
   - expect_texts: ["Flying the plan: 1 of 2 waypoints done."]
     scroll: true
     timeout: 120000
+  # the speed and the photos from the first waypoint
+  - expect_fake: "airspeed=15"
+    timeout: 20000
+  - send: [media_clear]
+  - expect_fake: "photos=2 "
+    query: disco
+    timeout: 20000
   - screenshot: plan-flying
   - expect_texts: ["Plan done: 2 waypoints flown, the Disco returns home."]
     scroll: true
-    timeout: 120000
+    timeout: 180000
   - expect_fake: home=1
     timeout: 20000
   - send: [flying_state landed]
+  - shell: run-as io.github.bitone.discofpv rm -rf shared_prefs/flight_plans.xml files/plans

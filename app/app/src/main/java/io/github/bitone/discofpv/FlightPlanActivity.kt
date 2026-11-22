@@ -5,12 +5,17 @@ package io.github.bitone.discofpv
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import com.parrot.drone.groundsdk.GroundSdk
@@ -23,7 +28,6 @@ import com.parrot.drone.groundsdk.device.peripheral.Geofence
 import com.parrot.drone.groundsdk.device.pilotingitf.Activable
 import com.parrot.drone.groundsdk.device.pilotingitf.FlightPlanPilotingItf
 import com.parrot.drone.groundsdk.device.pilotingitf.ReturnHomePilotingItf
-import com.parrot.drone.groundsdk.mavlink.MavlinkFiles
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -34,8 +38,14 @@ import kotlin.math.roundToInt
  * circle there), the route's length and time, checked against the
  * Disco's flying zone; uploaded as a MAVLink file and started, paused
  * (the Disco circles where it is) and resumed (GroundSdk's
- * FlightPlanPilotingItf); a new start plays it from the beginning. The plan is kept
- * on the phone and can be edited without a Disco.
+ * FlightPlanPilotingItf); a new start plays it from the beginning.
+ *
+ * Plans are kept on the phone, several of them ([PlanLibrary]), and can
+ * be edited without a Disco, and exported as QGroundControl `.plan`
+ * files ([PlanFiles]). Each waypoint can change the speed, circle a
+ * while and start or stop the camera (what the Disco's firmware plays,
+ * NOTES.md section 42). A plan far from the Disco asks before starting,
+ * one out of its range or flying zone is refused ([FlightPlan.startCheck]).
  */
 class FlightPlanActivity : Activity() {
 
@@ -44,6 +54,10 @@ class FlightPlanActivity : Activity() {
     private var layer: TileLayer? = null
 
     private var plan = FlightPlan()
+    private lateinit var library: PlanLibrary
+    private var planName = ""
+    private lateinit var nameRow: Button
+    private lateinit var linkRow: Button
     private var itf: FlightPlanPilotingItf? = null
     private var geofence: Geofence? = null
     private var landed = true
@@ -51,6 +65,8 @@ class FlightPlanActivity : Activity() {
     private var centreHow: MapCentre.How? = null
     /** The pilot placed the map (or the plan has waypoints): a Disco fix no longer moves it. */
     private var chosen = false
+    /** Centred once on the connected Disco. */
+    private var autoCentred = false
     private lateinit var caption: TextView
     private val finder by lazy {
         MapCentre(this, onFound = { p, how -> centreOn(p, how) }, onStatus = { caption.text = it })
@@ -72,7 +88,12 @@ class FlightPlanActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        plan = FlightPlan.load(this)
+        library = PlanLibrary(File(filesDir, "plans"), object : PlanLibrary.Prefs {
+            private val prefs = getSharedPreferences(LIBRARY_PREFS, Context.MODE_PRIVATE)
+            override fun get(key: String) = prefs.getString(key, null)
+            override fun put(key: String, value: String?) { prefs.edit().putString(key, value).apply() }
+        })
+        library.open(legacyPlan()).let { (name, p) -> planName = name; plan = p }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(24), px(24), px(24), px(24))
@@ -85,6 +106,19 @@ class FlightPlanActivity : Activity() {
 
         place(TextView(this, null, 0, R.style.Title).apply { text = getString(R.string.plan_title) }, 0)
         place(TextView(this, null, 0, R.style.SettingNote).apply { text = getString(R.string.plan_hint) }, 8)
+        nameRow = Button(this, null, 0, R.style.SettingRow).apply {
+            id = R.id.plan_name
+            setOnClickListener { planActions() }
+        }.also { place(it, 12) }
+        place(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for ((label, action) in listOf(
+                getString(R.string.plan_open) to { openPlan() },
+                getString(R.string.plan_new) to { newPlan() },
+            )) {
+                addView(button(label) { action() }, LinearLayout.LayoutParams(0, px(44), 1f).apply { marginEnd = px(4) })
+            }
+        }, 4)
         map = PlanMapView(this).apply {
             noPosition = getString(R.string.plan_no_position)
             message = getString(R.string.plan_no_background)
@@ -123,6 +157,11 @@ class FlightPlanActivity : Activity() {
         points = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }.also { place(it, 4) }
         place(button(getString(R.string.plan_clear)) { confirmClear() }, 8, px(44))
         place(TextView(this, null, 0, R.style.Section).apply { text = getString(R.string.plan_section_fly) }, 20)
+        linkRow = Button(this, null, 0, R.style.SettingRow).apply {
+            setOnClickListener {
+                itf?.returnHomeOnDisconnect?.let { s -> if (s.isMutable) s.isEnabled = !s.isEnabled }
+            }
+        }.also { place(it, 4) }
         status = TextView(this, null, 0, R.style.Card).also { place(it, 4) }
         start = button(getString(R.string.plan_start), R.style.Button_Primary) { confirmStart() }.also { place(it, 10, px(52)) }
         pause = button(getString(R.string.plan_pause)) { itf?.let { if (it.state == Activable.State.ACTIVE) it.deactivate() else it.activate(false) } }
@@ -164,12 +203,12 @@ class FlightPlanActivity : Activity() {
             val l = g?.lastKnownLocation()
             discoPosition = if (g?.isFixed == true && l != null) GeoPoint(l.latitude, l.longitude) else null
             map.disco = discoPosition
-            if (!chosen) discoPosition?.let { showDisco(it) }
+            if (!chosen && !autoCentred) discoPosition?.let { showDisco(it) }
         }
         refs += drone.getPilotingItf(ReturnHomePilotingItf::class.java) { r ->
             homePosition = r?.homeLocation?.let { GeoPoint(it.latitude, it.longitude) }
             map.home = homePosition
-            if (!chosen && discoPosition == null) homePosition?.let { showDisco(it) }
+            if (!chosen && !autoCentred) homePosition?.let { showDisco(it) }
             render()
         }
     }
@@ -180,8 +219,13 @@ class FlightPlanActivity : Activity() {
         if (live != null) centreOn(live, MapCentre.How.DISCO) else finder.disco()
     }
 
-    /** The connected Disco, before the pilot chose a place: not saved, the field may be elsewhere. */
+    /**
+     * The connected Disco, once, before the pilot chose a place: not saved
+     * (the field may be elsewhere), and not followed after (the map would
+     * move under the pilot's finger).
+     */
     private fun showDisco(p: GeoPoint) {
+        autoCentred = true
         map.center = p
         showCaption(MapCentre.How.DISCO)
     }
@@ -224,12 +268,144 @@ class FlightPlanActivity : Activity() {
 
     private fun setPlan(p: FlightPlan) {
         plan = p
-        p.save(this)
+        library.save(planName, p)
         map.plan = p
         render()
     }
 
+    /** The one plan kept in the preferences before the library, if any (then removed). */
+    private fun legacyPlan(): FlightPlan? {
+        val prefs = getSharedPreferences("flight_plan", Context.MODE_PRIVATE)
+        if (!prefs.contains("points")) return null
+        val p = FlightPlan.parse(prefs.getString("points", null), prefs.getString("end", null))
+        prefs.edit().clear().apply()
+        return p
+    }
+
+    /** Opens [name]: the map moves to it. */
+    private fun switchTo(name: String) {
+        planName = name
+        library.setCurrent(name)
+        plan = library.load(name)
+        map.plan = plan
+        plan.waypoints.firstOrNull()?.let { centreOn(it.point, MapCentre.How.MOVED) }
+        render()
+    }
+
+    private fun openPlan() {
+        val names = library.names()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.plan_open_title)
+            .setSingleChoiceItems(names.toTypedArray(), names.indexOf(planName)) { d, i ->
+                d.dismiss()
+                switchTo(names[i])
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun newPlan() {
+        val name = library.newName()
+        library.save(name, FlightPlan())
+        switchTo(name)
+    }
+
+    /** Rename, copy, delete, export the open plan. */
+    private fun planActions() {
+        val actions = listOf(
+            getString(R.string.plan_rename) to { askName(R.string.plan_rename, planName) { to ->
+                if (to == planName) return@askName true
+                if (library.rename(planName, to)) { planName = to; render(); true } else false
+            } },
+            getString(R.string.plan_duplicate) to {
+                val copy = library.freeName("$planName copy")
+                library.save(copy, plan)
+                switchTo(copy)
+            },
+            getString(R.string.plan_export) to { pickExport() },
+            getString(R.string.plan_delete) to { confirmDelete() },
+        )
+        AlertDialog.Builder(this)
+            .setTitle(planName)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, i -> actions[i].second() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** A name typed for the plan; [apply] says whether it was taken (a name in use is refused). */
+    private fun askName(title: Int, current: String, apply: (String) -> Boolean) {
+        val input = EditText(this).apply {
+            id = R.id.plan_name_input
+            setText(current)
+            isSingleLine = true
+            setSelectAllOnFocus(true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(input)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = PlanLibrary.clean(input.text.toString())
+                if (name.isEmpty() || !apply(name)) input.error = getString(R.string.plan_name_taken)
+                else dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmDelete() {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.plan_delete_confirm, planName))
+            .setPositiveButton(R.string.plan_delete_yes) { _, _ ->
+                library.delete(planName)
+                library.open(null).let { (name, _) -> switchTo(name) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // --- export ---
+
+    private fun pickExport() {
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            putExtra(Intent.EXTRA_TITLE, planName + PlanLibrary.EXT)
+            inDownloads()
+        }, EXPORT)
+    }
+
+    /** The picker opens in Downloads. */
+    private fun Intent.inDownloads() {
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                Uri.parse("content://com.android.providers.downloads.documents/root/downloads"))
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) return
+        if (requestCode != EXPORT) return
+        val ok = runCatching {
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(PlanFiles.write(plan).toByteArray()) }
+        }.isSuccess
+        notice(getString(if (ok) R.string.plan_exported else R.string.plan_export_failed))
+    }
+
+    private fun notice(text: String) {
+        caption.text = text
+    }
+
     private fun addWaypoint(p: GeoPoint) {
+        chosen = true
         val alt = plan.waypoints.lastOrNull()?.altitude ?: FlightPlan.DEFAULT_ALTITUDE
         setPlan(plan.copy(waypoints = plan.waypoints + FlightPlan.Waypoint(p, alt)))
     }
@@ -245,6 +421,7 @@ class FlightPlanActivity : Activity() {
     }
 
     private fun render() {
+        nameRow.text = getString(R.string.plan_name, planName)
         val home = homePosition ?: discoPosition
         val length = plan.length(home)
         val count = resources.getQuantityString(R.plurals.plan_waypoints, plan.waypoints.size, plan.waypoints.size)
@@ -252,7 +429,7 @@ class FlightPlanActivity : Activity() {
             plan.waypoints.isEmpty() -> getString(R.string.plan_empty)
             home == null -> getString(R.string.plan_summary_no_home, count, HudFormat.distance(length))
             else -> getString(R.string.plan_summary, count, HudFormat.distance(length),
-                FlightTrack.duration((length / FlightEstimator.DEFAULT_CRUISE).toLong()))
+                FlightTrack.duration(plan.duration(home).toLong()))
         }
         val g = geofence
         val problems = plan.problems(home, g?.maxAltitude()?.value, g?.maxDistance()?.value,
@@ -267,14 +444,19 @@ class FlightPlanActivity : Activity() {
         points.removeAllViews()
         plan.waypoints.forEachIndexed { i, w ->
             points.addView(Button(this, null, 0, R.style.SettingRow).apply {
-                text = String.format(Locale.US, "%d. %.5f %.5f, %d m", i + 1, w.point.latitude, w.point.longitude,
-                    w.altitude.roundToInt())
+                text = String.format(Locale.US, "%d. %.5f %.5f, %s", i + 1, w.point.latitude, w.point.longitude,
+                    plan.describe(w))
                 setOnClickListener { editWaypoint(i) }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4) })
         }
 
         val f = itf
+        val rth = f?.returnHomeOnDisconnect
+        linkRow.visibility = if (rth == null) View.GONE else View.VISIBLE
+        linkRow.isEnabled = rth?.isMutable == true
+        linkRow.text = getString(R.string.plan_link_lost, getString(
+            if (rth?.isEnabled == true) R.string.plan_link_home else R.string.plan_link_continue))
         val done = f?.let { plan.waypointDone(it.latestMissionItemExecuted) } ?: 0
         map.done = done
         status.text = when {
@@ -306,23 +488,56 @@ class FlightPlanActivity : Activity() {
         pause.text = getString(if (f?.isPaused == true && !active) R.string.plan_resume else R.string.plan_pause)
     }
 
+    /** Height, speed, circling and camera at waypoint [i]; or removes it. */
     private fun editWaypoint(i: Int) {
         val w = plan.waypoints.getOrNull(i) ?: return
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setText(w.altitude.roundToInt().toString())
-            selectAll()
+        val pad = px(20)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
         }
+        fun field(viewId: Int, label: Int, value: String, decimal: Boolean = false, hint: String? = null): EditText {
+            box.addView(TextView(this, null, 0, R.style.SettingNote).apply { setText(label) })
+            return EditText(this).apply {
+                id = viewId
+                inputType = InputType.TYPE_CLASS_NUMBER or if (decimal) InputType.TYPE_NUMBER_FLAG_DECIMAL else 0
+                setText(value)
+                this.hint = hint
+                isSingleLine = true
+                setSelectAllOnFocus(true)
+            }.also { box.addView(it) }
+        }
+        val altitude = field(R.id.plan_wp_altitude, R.string.plan_altitude, w.altitude.roundToInt().toString())
+        val speed = field(R.id.plan_wp_speed, R.string.plan_speed, w.speed?.roundToInt()?.toString() ?: "", hint = getString(R.string.plan_speed_keep))
+        val circle = field(R.id.plan_wp_circle, R.string.plan_circle, if (w.circleSeconds > 0) w.circleSeconds.toString() else "", hint = "0")
+        box.addView(TextView(this, null, 0, R.style.SettingNote).apply { setText(R.string.plan_camera) })
+        val cameras = FlightPlan.Camera.values()
+        val labels = listOf(R.string.plan_camera_none, R.string.plan_camera_video_start, R.string.plan_camera_video_stop,
+            R.string.plan_camera_photos_start, R.string.plan_camera_photos_stop)
+        val group = RadioGroup(this)
+        cameras.forEachIndexed { k, c ->
+            group.addView(RadioButton(this).apply {
+                id = View.generateViewId()
+                setText(labels[k])
+                isChecked = c == w.camera
+                tag = c
+            })
+        }
+        box.addView(group)
+        val interval = field(R.id.plan_wp_interval, R.string.plan_photo_interval, formatNumber(w.photoInterval), decimal = true)
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.plan_waypoint_title, i + 1))
-            .setMessage(R.string.plan_altitude)
-            .setView(input)
+            .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                input.text.toString().toDoubleOrNull()?.let { a ->
-                    setPlan(plan.copy(waypoints = plan.waypoints.toMutableList().also {
-                        it[i] = w.copy(altitude = a.coerceIn(0.0, 500.0))
-                    }))
-                }
+                val camera = group.findViewById<RadioButton>(group.checkedRadioButtonId)?.tag as? FlightPlan.Camera ?: w.camera
+                val edited = w.copy(
+                    altitude = altitude.text.toString().toDoubleOrNull()?.coerceIn(0.0, 500.0) ?: w.altitude,
+                    speed = speed.text.toString().toDoubleOrNull()?.coerceIn(FlightPlan.MIN_SPEED, FlightPlan.MAX_SPEED),
+                    circleSeconds = circle.text.toString().toIntOrNull()?.coerceIn(0, FlightPlan.MAX_CIRCLE_S) ?: 0,
+                    camera = camera,
+                    photoInterval = interval.text.toString().replace(',', '.').toDoubleOrNull()?.coerceIn(1.0, 60.0) ?: w.photoInterval,
+                )
+                setPlan(plan.copy(waypoints = plan.waypoints.toMutableList().also { it[i] = edited }))
             }
             .setNeutralButton(R.string.plan_remove) { _, _ ->
                 setPlan(plan.copy(waypoints = plan.waypoints.filterIndexed { j, _ -> j != i }))
@@ -330,6 +545,8 @@ class FlightPlanActivity : Activity() {
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
+
+    private fun formatNumber(v: Double) = if (v == v.roundToInt().toDouble()) v.roundToInt().toString() else String.format(Locale.US, "%.1f", v)
 
     private fun confirmClear() {
         if (plan.waypoints.isEmpty()) return
@@ -342,7 +559,28 @@ class FlightPlanActivity : Activity() {
 
     private fun confirmStart() {
         val f = itf ?: return
+        val g = geofence
+        val check = plan.startCheck(discoPosition ?: homePosition, g?.maxDistance()?.value,
+            g?.mode()?.value == Geofence.Mode.CYLINDER)
+        if (check is FlightPlan.StartCheck.Refuse) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.plan_refused)
+                .setMessage(when (check.why) {
+                    FlightPlan.StartCheck.Why.EMPTY -> getString(R.string.plan_empty)
+                    FlightPlan.StartCheck.Why.NO_POSITION -> getString(R.string.plan_refused_position)
+                    FlightPlan.StartCheck.Why.OUT_OF_RANGE -> getString(R.string.plan_refused_range,
+                        HudFormat.distance(check.farthest), HudFormat.distance(FlightPlan.RANGE_M))
+                    FlightPlan.StartCheck.Why.BEYOND_ZONE -> getString(R.string.plan_refused_zone,
+                        HudFormat.distance(check.farthest), HudFormat.distance(check.limit))
+                })
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
         val message = buildString {
+            if (check is FlightPlan.StartCheck.Warn) {
+                append(getString(R.string.plan_start_far, HudFormat.distance(check.distance))).append("\n\n")
+            }
             append(getString(if (landed) R.string.plan_start_landed else R.string.plan_start_flying))
             val problems = warnings.text
             if (problems.isNotEmpty()) append("\n\n").append(problems)
@@ -352,12 +590,17 @@ class FlightPlanActivity : Activity() {
             .setMessage(message)
             .setPositiveButton(R.string.plan_start_yes) { _, _ ->
                 val file = File(cacheDir, "flightPlan.mavlink")
-                MavlinkFiles.generate(file, plan.commands())
+                file.writeText(plan.mavlinkFile())
                 startAfterUpload = true
                 f.uploadFlightPlan(file)
                 render()
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private companion object {
+        const val EXPORT = 2
+        const val LIBRARY_PREFS = "flight_plans"
     }
 }

@@ -863,6 +863,8 @@ static void mission_load(struct disco *d)
 				&lat, &lon, &alt, &cont) != 12)
 			continue;
 		d->mission[d->mission_count].cmd = command;
+		d->mission[d->mission_count].p1 = p1;
+		d->mission[d->mission_count].p2 = p2;
 		d->mission[d->mission_count].lat = lat;
 		d->mission[d->mission_count].lon = lon;
 		d->mission[d->mission_count].alt = alt;
@@ -1303,6 +1305,11 @@ void disco_gps_fix(struct disco *d, uint8_t fixed)
 void disco_video_toggle(struct disco *d)
 {
 	video_record(d, !d->recording);
+}
+
+void disco_video_record(struct disco *d, int start)
+{
+	video_record(d, start);
 }
 
 void disco_take_picture(struct disco *d)

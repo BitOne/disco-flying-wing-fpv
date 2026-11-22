@@ -10,7 +10,7 @@ app:
   activity: .MainActivity
 steps:
   - send: [drone_link lost]
-  - shell: run-as io.github.bitone.discofpv rm -f shared_prefs/flight_plan.xml shared_prefs/map_screen.xml shared_prefs/last_fix.xml
+  - shell: run-as io.github.bitone.discofpv rm -rf shared_prefs/flight_plan.xml shared_prefs/flight_plans.xml files/plans shared_prefs/map_screen.xml shared_prefs/last_fix.xml
   - restart_app
   # nowhere yet
   - tap_text: Flight plan
@@ -29,7 +29,7 @@ steps:
   # the plan starts there and takes waypoints without a Disco
   - tap_text: Flight plan
   - expect_texts: ["Around 45.20000, 5.73000", "No waypoint yet."]
-  - tap: [0.5, 0.3]
+  - tap: [0.5, 0.45]
   - expect_texts: ["1 waypoint, 0 m between them; the way from and back"]
   - screenshot: plan-no-disco
   # coordinates typed here: the Map screen follows
@@ -46,4 +46,4 @@ steps:
   - tap_text: Settings
   - tap_text: "Map: "
   - expect_texts: ["Around 45.18850, 5.72450"]
-  - shell: run-as io.github.bitone.discofpv rm -f shared_prefs/flight_plan.xml shared_prefs/map_screen.xml
+  - shell: run-as io.github.bitone.discofpv rm -rf shared_prefs/flight_plan.xml shared_prefs/flight_plans.xml files/plans shared_prefs/map_screen.xml

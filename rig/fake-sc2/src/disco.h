@@ -16,7 +16,7 @@
 #include "arsdk/arsdk.h"
 #include "rc.h"
 
-#define DISCO_MISSION_MAX 100
+#define DISCO_MISSION_MAX 200
 
 /* Settings: kept across connections, like the drone's config file. */
 struct disco_settings {
@@ -95,7 +95,9 @@ struct disco {
 	/* flight plan (Mavlink feature): the playing state, and the plan read
 	 * from the file the app uploaded (rig/disco-ftp, <fs>/flightplan) */
 	struct {
-		int    cmd;     /* MAV_CMD: 16 waypoint, 20 RTL, 21 land, 22 take-off */
+		int    cmd;     /* MAV_CMD: 16 waypoint, 20 RTL, 21 land, 22 take-off,
+		                 * 93 delay, 178 speed, 2000/2001 photos, 2500/2501 video */
+		double p1, p2;
 		double lat, lon, alt;
 	} mission[DISCO_MISSION_MAX];
 	int        mission_count;
@@ -166,6 +168,8 @@ void disco_gps_fix(struct disco *d, uint8_t fixed);
 /* The controller's mapped buttons and slider (sc2.c). */
 void disco_video_toggle(struct disco *d);
 void disco_take_picture(struct disco *d);
+/* starts or stops the video (a flight plan's camera steps) */
+void disco_video_record(struct disco *d, int start);
 void disco_exposure_step(struct disco *d, int step);
 void disco_center_camera(struct disco *d);
 void disco_camera_velocity(struct disco *d, float tilt, float pan);

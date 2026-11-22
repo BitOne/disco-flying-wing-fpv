@@ -170,6 +170,10 @@ struct app {
 		int               fp;        /* flight plan playing */
 		int               fp_circling; /* flight plan: circling home */
 		int               fp_item;   /* flight plan: the item being flown */
+		double            fp_speed;  /* flight plan: speed set (DO_CHANGE_SPEED), 0 = cruise */
+		uint64_t          fp_delay_end_ms; /* flight plan: circling (NAV_DELAY) until, 0 = not */
+		uint64_t          fp_photo_ms;  /* flight plan: photo interval, 0 = none */
+		uint64_t          fp_photo_next_ms;
 		unsigned          update_ticks; /* firmware update check */
 		unsigned long     pcmd;      /* PCMD commands received */
 		/* the app's last PCMD, percent */
@@ -903,9 +907,22 @@ static void flight_watch_external(struct app *app)
 /** The uploaded flight plan, item by item (disco.c read it): take-off
  * (already done), waypoints at their altitude, return home or land; past
  * the last item, the Disco circles where it is and the plan stops. */
+static void flight_mission_end(struct app *app)
+{
+	app->flight.fp_photo_ms = 0;
+	app->flight.fp_delay_end_ms = 0;
+}
+
 static void flight_mission(struct app *app, double dt)
 {
 	struct disco *d = &app->disco;
+	uint64_t now = now_ms();
+	double v = app->flight.fp_speed > 0 ? app->flight.fp_speed : FLIGHT_AIRSPEED;
+	/* photos every n seconds (IMAGE_START_CAPTURE) */
+	if (app->flight.fp_photo_ms > 0 && now >= app->flight.fp_photo_next_ms) {
+		disco_take_picture(d);
+		app->flight.fp_photo_next_ms = now + app->flight.fp_photo_ms;
+	}
 	while (app->flight.fp_item < d->mission_count) {
 		int i = app->flight.fp_item;
 		double dn, de, dist, next_alt, cl;
@@ -918,6 +935,8 @@ static void flight_mission(struct app *app, double dt)
 				* cl - app->flight.e;
 			dist = sqrt(dn * dn + de * de);
 			if (dist > FP_ACCEPT_M) {
+				if (app->tm.airspeed != (float)v)
+					flight_set_motion(app, app->tm.altitude, (float)v);
 				next_alt = flight_toward(app->tm.altitude,
 						d->mission[i].alt, FLIGHT_CLIMB,
 						FLIGHT_DESCENT, dt);
@@ -926,7 +945,42 @@ static void flight_mission(struct app *app, double dt)
 				return;
 			}
 			break;
+		case 93: /* MAV_CMD_NAV_DELAY: circles there for p1 seconds */
+			if (app->flight.fp_delay_end_ms == 0) {
+				flight_loiter_here(app, d->s.circling_direction != 0);
+				app->flight.fp_delay_end_ms = now + (uint64_t)(d->mission[i].p1 * 1000);
+				LOGI("flight plan: circling %.0f s", d->mission[i].p1);
+			}
+			if (now < app->flight.fp_delay_end_ms) {
+				flight_circle_at(app, app->tm.altitude, v, dt);
+				return;
+			}
+			app->flight.fp_delay_end_ms = 0;
+			break;
+		case 178: /* MAV_CMD_DO_CHANGE_SPEED: p2 m/s */
+			if (d->mission[i].p2 > 0) {
+				app->flight.fp_speed = fmin(FLIGHT_AIRSPEED_MAX, d->mission[i].p2);
+				v = app->flight.fp_speed;
+				LOGI("flight plan: speed %.1f m/s", v);
+			}
+			break;
+		case 2000: /* MAV_CMD_IMAGE_START_CAPTURE: Parrot's layout, p1 interval (s) */
+			app->flight.fp_photo_ms = (uint64_t)(fmax(1.0, d->mission[i].p1) * 1000);
+			app->flight.fp_photo_next_ms = now;
+			LOGI("flight plan: photos every %.1f s", d->mission[i].p1);
+			break;
+		case 2001: /* MAV_CMD_IMAGE_STOP_CAPTURE */
+			app->flight.fp_photo_ms = 0;
+			LOGI("flight plan: photos stopped");
+			break;
+		case 2500: /* MAV_CMD_VIDEO_START_CAPTURE */
+			disco_video_record(d, 1);
+			break;
+		case 2501: /* MAV_CMD_VIDEO_STOP_CAPTURE */
+			disco_video_record(d, 0);
+			break;
 		case 20: /* MAV_CMD_NAV_RETURN_TO_LAUNCH */
+			flight_mission_end(app);
 			disco_mission_executed(d, i);
 			app->flight.fp_item = d->mission_count;
 			app->flight.fp = 0;
@@ -934,19 +988,21 @@ static void flight_mission(struct app *app, double dt)
 			flight_start_home(app, HOME_REASON(USERREQUEST));
 			return;
 		case 21: /* MAV_CMD_NAV_LAND */
+			flight_mission_end(app);
 			disco_mission_executed(d, i);
 			app->flight.fp_item = d->mission_count;
 			app->flight.fp = 0;
 			disco_flight_plan_stopped(d);
 			flight_set_state(app, FS(LANDING));
 			return;
-		default: /* take-off (done), camera and speed items */
+		default: /* take-off (done), and what the fake doesn't model */
 			break;
 		}
 		disco_mission_executed(d, i);
 		app->flight.fp_item++;
 	}
 	/* the end: circling where it is */
+	flight_mission_end(app);
 	app->flight.fp = 0;
 	disco_flight_plan_stopped(d);
 	flight_loiter_here(app, d->s.circling_direction != 0);
@@ -1154,8 +1210,11 @@ static void flight_plan(struct app *app)
 	case DISCO_FP_START:
 		app->flight.fp = 1;
 		app->flight.fp_circling = 0;
-		if (!app->disco.fp_resume)
+		if (!app->disco.fp_resume) {
 			app->flight.fp_item = 0;
+			app->flight.fp_speed = 0;
+			flight_mission_end(app);
+		}
 		app->flight.over_home = 0;
 		flight_stop_home(app, HOME_REASON(STOPPED));
 		if (!flight_takeoff(app) && (st == FS(HOVERING) || st == FS(FLYING))) {
@@ -1168,6 +1227,7 @@ static void flight_plan(struct app *app)
 		if (!app->flight.fp)
 			break;
 		app->flight.fp = 0;
+		app->flight.fp_delay_end_ms = 0;
 		if (st == FS(FLYING)) {
 			flight_loiter_here(app, app->disco.s.circling_direction != 0);
 			flight_set_state(app, FS(HOVERING));
@@ -2343,11 +2403,11 @@ static int ctrl_handle_line(struct app *app, char *line,
 		}
 		return snprintf(reply, reply_size,
 				"ok %s alt=%.1f home=%d pcmd=%lu grabbed=0x%x fp=%d "
-				"battery=%u dist=%.0f heading=%.0f\n",
+				"battery=%u dist=%.0f heading=%.0f airspeed=%.0f\n",
 				flying_state_name(tm->flying_state), tm->altitude,
 				app->flight.home, app->flight.pcmd,
 				app->sc2.grabbed_buttons, app->flight.fp, tm->battery,
-				dist, tm->yaw * 180 / M_PI);
+				dist, tm->yaw * 180 / M_PI, tm->airspeed);
 	} else if (strcmp(word, "rc") == 0) {
 		return rc_ctrl(&app->disco.rc, line, reply, reply_size);
 	} else if (strcmp(word, "disco") == 0 && n == 1) {

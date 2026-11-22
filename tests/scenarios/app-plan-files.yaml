@@ -1,0 +1,57 @@
+name: Disco FPV keeps several flight plans and exports them
+description: >
+  Needs `make emu` (no Disco connected). Plans are kept by name: a new
+  one, renamed, opened again, duplicated and deleted. A plan is exported
+  as a QGroundControl .plan file through Android's file picker (checked
+  on the device).
+app:
+  package: io.github.bitone.discofpv
+  activity: .MainActivity
+steps:
+  - send: [drone_link lost]
+  - shell: run-as io.github.bitone.discofpv rm -rf shared_prefs/flight_plan.xml shared_prefs/flight_plans.xml shared_prefs/map_screen.xml files/plans
+  - shell: rm -f "/sdcard/Download/Home field.plan"
+  - restart_app
+  - tap_text: Flight plan
+  - expect_texts: ["Plan: Plan 1", "No waypoint yet."]
+  # placed by typed coordinates, one waypoint
+  - tap_text: "Lat, lon"
+  - wait: 1500
+  - shell: "input text '45.1885,5.7245'"
+  - tap_text: OK
+  - expect_texts: ["Around 45.18850, 5.72450"]
+  - tap: [0.5, 0.45]
+  - expect_texts: ["1 waypoint, "]
+  # renamed
+  - tap_id: plan_name
+  - tap_text: Rename
+  - tap_id: plan_name_input
+  - shell: "input text 'Home field'"
+  - tap_text: OK
+  - expect_texts: ["Plan: Home field"]
+  # a new empty plan, then the first one again
+  - tap_text: New
+  - expect_texts: ["Plan: Plan 1", "No waypoint yet."]
+  - tap_text: "Open…"
+  - tap_text: Home field
+  - expect_texts: ["Plan: Home field", "1 waypoint, "]
+  # duplicated, the copy deleted
+  - tap_id: plan_name
+  - tap_text: Duplicate
+  - expect_texts: ["Plan: Home field copy", "1 waypoint, "]
+  - tap_id: plan_name
+  - tap_text: Delete
+  - tap_text: Yes, delete
+  - expect_texts: ["Plan: Home field"]
+  # exported for QGroundControl
+  - tap_id: plan_name
+  - tap_text: Export as a QGroundControl .plan
+  - expect_texts: ["SAVE"]
+    timeout: 15000
+  - tap_text: SAVE
+  - expect_texts: ["Plan exported."]
+    timeout: 15000
+  - expect_shell: "\"fileType\": \"Plan\""
+    command: cat "/sdcard/Download/Home field.plan"
+  - shell: run-as io.github.bitone.discofpv rm -rf shared_prefs/flight_plans.xml shared_prefs/map_screen.xml files/plans
+  - shell: rm -f "/sdcard/Download/Home field.plan"

@@ -50,7 +50,10 @@ the fake SkyController 2 and Disco of the test rig, and the simulator.
   channels and transmit power limits: choose what your local rules
   allow), firmware update from Parrot's own files.
 - Flight plans, free: waypoints tapped on the map with their height,
-  uploaded and flown, paused and resumed.
+  speed, circling time and camera (video, photos every few seconds);
+  several plans kept by name, drawn without the Disco, exported as
+  QGroundControl `.plan` files; uploaded
+  and flown, paused and resumed, refused when drawn for another field.
 - Every flight recorded on the phone, with the total flight time, and
   exported as GPX, KML or CSV.
 - Photos and videos on the Disco: listed with thumbnails, downloaded to

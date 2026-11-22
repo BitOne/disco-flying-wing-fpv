@@ -2539,6 +2539,122 @@ misses) dropped the link after 1 MiB of the 41 MB file. Over the TCP debug
 link the same scenario passes. To check on the bench: a firmware update
 through the real SkyController 2 (USB 2.0).
 
+## 42. Several flight plans, and QGroundControl as the planner? (2026-11-21)
+
+Question: let pilots keep several plans, warn or refuse when a plan
+starts far from the Disco, and maybe use QGroundControl (QGC) as the
+planning app instead of our editor.
+
+### What the Disco firmware accepts (1.7.1, static analysis)
+
+- `dragon-prog` reads `flightplans/flightPlan.mavlink` ("QGC WPL 120",
+  tab-separated) with libARMavlink. Commands named in it:
+  NAV_WAYPOINT, NAV_TAKEOFF, NAV_LAND, NAV_RETURN_TO_LAUNCH, NAV_DELAY,
+  DO_CHANGE_SPEED, DO_SET_ROI, IMAGE_START/STOP_CAPTURE,
+  VIDEO_START_CAPTURE (and stop), PANORAMA_CREATE, and Parrot's
+  SET_VIEW_MODE (50000), SET_STILL_CAPTURE_MODE (50001),
+  SET_PHOTO_SENSORS (50002, `usr/share/mavlink/parrot.xml`). No loiter,
+  no DO_JUMP in a file.
+- Limits: "waypoints count (%d) reaching limit (%d)" (the value isn't a
+  string; to find on the bench or in the code), "FLIGHTPLAN OUT OF WA"
+  and "Check whether waypoints are in working area": the Disco refuses
+  waypoints outside its flying zone (geofence).
+- It also has a MAVLink ground station link of its own (mission upload
+  MISSION_COUNT/ITEM/ACK, COMMAND_LONG for RTL, land, take-off,
+  MISSION_START, params; broadcast on 192.168.42.255). Over Wi-Fi only:
+  the SkyController 2's USB link carries ARSDK and no IP proxy
+  (section on the controller's mux), so QGC can't reach it through the
+  controller, and a phone on the Disco's Wi-Fi has no controller range.
+
+### QGroundControl as the planner
+
+- Plans offline (choose firmware and vehicle type first), fixed wing:
+  take-off, waypoints, land, survey, corridor scan; offline tile sets.
+  Android: APK from qgroundcontrol.com (Android 9+), not on Google Play
+  for current versions; dual Apache 2.0 / GPLv3.
+- Its file is `.plan` JSON: `mission.items` of SimpleItem (command,
+  frame, params[7] = param1..4, lat, lon, alt, autoContinue) and
+  ComplexItem; a survey or corridor scan saves its generated items in
+  `TransectStyleComplexItem.Items` (QGC's `_save`, and its loader
+  requires them), so an importer needs no survey code. `plannedHomePosition`
+  gives where it was planned. QGC also loads "QGC WPL 110/120" text but
+  only saves `.plan` (and KML).
+- On Android QGC keeps plans in its own storage; other apps can't read
+  them on Android 11+, and QGC has no share action. The working path is
+  QGC on a computer (or a QGC that saves where the user can reach), then
+  the `.plan` file copied to the phone (Downloads, cloud, mail) and
+  opened in our app through Android's file picker.
+- Upload stays ours in every case: only our app talks to the Disco
+  through the controller (FTP port 61, `Mavlink.Start`).
+
+### Verdict
+
+QGC can't replace our flight plan screen (it can't upload through the
+SkyController 2), but it is a good editor for complex plans (surveys,
+many waypoints, terrain). Recommended:
+1. A plan library in the app: named plans, save, save as, open, rename,
+   duplicate, delete; each with its planned start area.
+2. Import `.plan` (QGC, surveys included) and `.waypoints` / QGC WPL;
+   export `.plan` so a plan drawn on the phone can be refined in QGC.
+   Import keeps the commands the Disco knows, refuses AMSL or terrain
+   altitudes it can't convert safely, and lists what it dropped.
+3. Distance check before the upload: from the Disco's position (or
+   home) to the first waypoint and to the farthest one; a warning past
+   a few hundred metres, a refusal past the flying zone's maximum
+   distance or beyond the Disco's range (about 2 km), as the Disco would
+   refuse anyway (out of its working area).
+
+### Done (2026-11-21)
+
+- Plan library (`PlanLibrary`): one QGC `.plan` file per plan in
+  `files/plans`, the open one in the `flight_plans` preferences; Open,
+  New, and from the plan's name Rename, Duplicate, Export, Delete. The
+  plan from the old `flight_plan` preferences becomes "Plan 1".
+- `PlanFiles`: writes `.plan` (fixed wing, ArduPilot firmware type,
+  relative heights), so an exported plan opens in QGC, and reads back
+  what it wrote. QGC import was built (surveys through their saved
+  `Items`, loiters, camera triggers, sea-level heights) then removed at
+  the user's request: QGC plans are too different from what the Disco
+  plays to be worth converting.
+- Waypoint actions (the Disco firmware's steps): ground speed from here
+  (DO_CHANGE_SPEED, type 1 as Parrot documents), circling n seconds
+  (NAV_DELAY), video start/stop, photos every n seconds
+  (IMAGE_START_CAPTURE in Parrot's layout: P1 interval, P2 count 0,
+  P3 format 12), photos stop. The app writes the Disco's file itself
+  (same format as GroundSdk's MavlinkFiles), unit-tested. "If the link is
+  lost: return home / go on with the plan" (FlightPlanSettings
+  ReturnHomeOnDisconnect through GroundSdk).
+- Start check: refused without a Disco position, when a waypoint is more
+  than 2 km from the Disco (a plan for another field) or beyond the
+  flying zone's distance; asks first when the first waypoint is over
+  500 m away.
+- Not offered: panoramas (hovering), regions of interest and view modes
+  (the Disco's camera looks ahead), Sequoia photo sensors, distance-based
+  photos (the firmware's parrot.xml says SET_STILL_CAPTURE_MODE takes
+  centimetres while Parrot's docs and GroundSdk say metres: unsafe until
+  checked).
+- Fake: plays speed (airspeed in `state`), circling for NAV_DELAY, photos
+  every n s, video start/stop; `DISCO_MISSION_MAX` 200.
+- Bench checks: the Disco's own waypoint limit, that DO_CHANGE_SPEED type
+  1 is taken (and its range), NAV_DELAY circling on the Disco, photos
+  during a plan, link-loss setting.
+- App fix found by the test: before the pilot placed the map, it followed
+  the flying Disco and rewrote the caption on every GPS update; now it
+  centres on the Disco once.
+
+Sources: QGC plan file format
+(https://docs.qgroundcontrol.com/master/en/qgc-dev-guide/file_formats/plan.html),
+QGC Plan view
+(https://docs.qgroundcontrol.com/master/en/qgc-user-guide/plan_view/plan_view.html),
+QGC download page
+(https://docs.qgroundcontrol.com/master/en/qgc-user-guide/getting_started/download_and_install.html),
+QGC source `TransectStyleComplexItem.cc` and `MissionController.cc`
+(https://github.com/mavlink/qgroundcontrol), Parrot MAVLink flight plan
+format (https://developer.parrot.com/docs/mavlink-flightplan/overview.html),
+qgc-mavlink-converter (https://github.com/mgr098/qgc-mavlink-converter,
+MIT, ANAFI oriented), PX4 forum on QGC Android files
+(https://discuss.px4.io/t/qgroundcontrol-android-file-sharing/9741).
+
 ## Sources
 
 - Disco firmware 1.7.1: https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf

@@ -176,7 +176,7 @@
     <!-- flight plans (FlightPlanActivity) -->
     <string name="plan_button">Flight plan</string>
     <string name="plan_title">Flight plan</string>
-    <string name="plan_hint">Tap the map to add a waypoint; drag it to move around. The map starts where the Map screen was centred, so a plan can be drawn before the Disco is on. Tap a waypoint in the list to change its height or remove it.</string>
+    <string name="plan_hint">Tap the map to add a waypoint; drag it to move around. The map starts where the Map screen was centred, so a plan can be drawn before the Disco is on. Tap a waypoint in the list for its height, speed, circling and camera. Tap the plan\'s name to rename, copy, export or delete it.</string>
     <string name="plan_no_position">No position yet</string>
     <string name="plan_no_position_hint">No position yet: centre the map on this phone or on typed coordinates (Lat, lon), or connect the Disco.</string>
     <string name="plan_center_disco">Disco</string>
@@ -221,6 +221,37 @@
     <string name="plan_waypoint_title">Waypoint %1$d</string>
     <string name="plan_altitude">Height above the take-off point (m)</string>
     <string name="plan_remove">Remove</string>
+    <string name="plan_name">Plan: %1$s</string>
+    <string name="plan_open">Open…</string>
+    <string name="plan_new">New</string>
+    <string name="plan_open_title">Open a plan</string>
+    <string name="plan_rename">Rename</string>
+    <string name="plan_duplicate">Duplicate</string>
+    <string name="plan_export">Export as a QGroundControl .plan</string>
+    <string name="plan_delete">Delete</string>
+    <string name="plan_delete_confirm">Delete the plan \"%1$s\"?</string>
+    <string name="plan_delete_yes">Yes, delete</string>
+    <string name="plan_name_taken">Another plan has this name</string>
+    <string name="plan_exported">Plan exported.</string>
+    <string name="plan_export_failed">The plan could not be written there.</string>
+    <string name="plan_speed">Speed from here (m/s, 10 to 20)</string>
+    <string name="plan_speed_keep">unchanged</string>
+    <string name="plan_circle">Circle here for (seconds)</string>
+    <string name="plan_camera">Camera from here</string>
+    <string name="plan_camera_none">Unchanged</string>
+    <string name="plan_camera_video_start">Start the video</string>
+    <string name="plan_camera_video_stop">Stop the video</string>
+    <string name="plan_camera_photos_start">Take photos</string>
+    <string name="plan_camera_photos_stop">Stop the photos</string>
+    <string name="plan_photo_interval">Seconds between photos</string>
+    <string name="plan_link_lost">If the link is lost: %1$s</string>
+    <string name="plan_link_home">return home</string>
+    <string name="plan_link_continue">go on with the plan</string>
+    <string name="plan_refused">Not started</string>
+    <string name="plan_refused_position">The Disco has no GPS position yet: wait for its fix.</string>
+    <string name="plan_refused_range">This plan goes %1$s from the Disco, beyond its range (%2$s): it was drawn for another place. Open the right plan, or move the waypoints.</string>
+    <string name="plan_refused_zone">This plan goes %1$s from the Disco, beyond its flying zone (%2$s): the Disco would refuse it. Move the waypoints, or change the zone in Disco settings.</string>
+    <string name="plan_start_far">The first waypoint is %1$s from the Disco. Is this the right plan?</string>
     <!-- the Disco's firmware (FirmwareActivity) -->
     <string name="disco_firmware">Firmware: %1$s</string>
     <string name="fw_title">Disco firmware</string>

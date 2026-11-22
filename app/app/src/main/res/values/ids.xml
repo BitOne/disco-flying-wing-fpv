@@ -2,4 +2,10 @@
 <resources>
     <item name="setting_tile_url_input" type="id" />
     <item name="setting_coordinates_input" type="id" />
+    <item name="plan_name" type="id" />
+    <item name="plan_name_input" type="id" />
+    <item name="plan_wp_altitude" type="id" />
+    <item name="plan_wp_speed" type="id" />
+    <item name="plan_wp_circle" type="id" />
+    <item name="plan_wp_interval" type="id" />
 </resources>

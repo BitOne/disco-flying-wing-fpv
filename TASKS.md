@@ -690,6 +690,10 @@ From `NOTES.md` section 40 (web research) and the user's go-ahead.
   MAVLink file upload, start/pause/stop; fake and SITL scenarios. Drawn
   without a Disco too, centred like the Map screen (this phone, typed
   coordinates, last fix; one shared centre).
+  Plan library, QGroundControl `.plan` export, waypoint
+  actions from the Disco firmware (speed, circling, video, photos),
+  link-loss behaviour, start check against the Disco's position
+  (NOTES.md section 42).
   Left: the SITL route (the bridge turning the plan into an ArduPilot
   mission), and the bench check of the Disco's take-off item.
 - [x] **T9.9 Firmware update from a local file**, checksum checked.

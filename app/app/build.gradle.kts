@@ -99,6 +99,8 @@ dependencies {
     implementation("org.mapsforge:mapsforge-themes:0.25.0")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json for the JVM tests (Android's own is a stub there)
+    testImplementation("org.json:json:20231013")
 
     androidTestImplementation(files(sdkAarDir.resolve("sdkcore-testing.aar")))
     androidTestImplementation("org.hamcrest:hamcrest:2.1")
