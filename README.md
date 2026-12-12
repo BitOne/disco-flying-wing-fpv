@@ -54,6 +54,8 @@ the fake SkyController 2 and Disco of the test rig, and the simulator.
   several plans kept by name, drawn without the Disco, exported as
   QGroundControl `.plan` files; uploaded
   and flown, paused and resumed, refused when drawn for another field.
+- Pairing the SkyController 2 with a Disco: the Discos it sees, and a
+  connection to a new or replaced one, without FreeFlight.
 - Every flight recorded on the phone, with the total flight time, and
   exported as GPX, KML or CSV.
 - Photos and videos on the Disco: listed with thumbnails, downloaded to
@@ -88,7 +90,9 @@ Portions copyright (c) 2019–Present PARROT DRONES SAS. All rights reserved.
 
 Everything runs in Docker (Linux host with KVM for the emulator).
 [docs/QUICKSTART.md](docs/QUICKSTART.md) has the recipes: the app with the
-fakes, flying the simulator, your own phone by USB or Wi-Fi, a release.
+fakes, flying the simulator, your own phone by USB or Wi-Fi, your real
+SkyController 2 flying the simulator (the PC plays a Disco's Wi-Fi), a
+release.
 `make help` lists the targets, the app's and the SDK's from `Makefile`,
 the rig's from `rig/rig.mk`. The Ground SDK fork is checked out into
 `sdk/` by `make sdk-sync`, at the exact revisions recorded in

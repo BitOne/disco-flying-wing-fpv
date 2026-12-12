@@ -16,8 +16,9 @@ with apps other than ours: Parrot's FreeFlight Pro was flown against it.
 | `aoa-host/` | the SkyController's USB side of Android's accessory protocol, in the emulator or on this PC for a real phone by USB | `aoa-host`, `aoa-host-linux`, `emu-usb` |
 | `sim/`, `docker/sitl`, `docker/flightgear`, `docker/gazebo`, `docker/cesium` | simulated Disco: ArduPilot SITL for the flight, FlightGear or Gazebo for the camera, a TypeScript bridge (`sim/bridge`) between SITL and the fake | `sim-image`, `sim`, `sim-view`, `sim-crash`, `sim-stop`, `sim-unit`, `sim-world` |
 | `tests/sim/` | probe script for the simulated Disco | |
+| `docker/wifi-ap/` | the PC as a Disco's Wi-Fi for a real SkyController 2: access point with a Disco's beacon, or a scan reading the real Disco's name and serial | `wifi-ap-image`, `real-sc2`, `real-sc2-stop`, `disco-scan` |
 | `fakedisco/` | helper app announcing the fake Disco over mDNS, for FreeFlight Pro inside the emulator | `freeflight-helper`, `freeflight`, `freeflight-stop` |
-| `scripts/` | emulator start and USB setup, fake tests, FreeFlight setup, a simulator frame grab | |
+| `scripts/` | emulator start and USB setup, fake tests, FreeFlight setup, a simulator frame grab, the PC's Wi-Fi for `real-sc2` | |
 
 The fake and the app are built from the same pinned Ground SDK fork
 (`../sdk.lock.xml`, `../patches/`), so the protocol the fake answers is the
@@ -37,6 +38,7 @@ against the rig are in `../tests/`.
 
 The fake Disco's settings, states and flight are modelled on the Disco's
 firmware (`../NOTES.md` section 22); the USB path is in section 20, the
-simulator in sections 21 and 25. [../docs/QUICKSTART.md](../docs/QUICKSTART.md)
+simulator in sections 21 and 25, the real SkyController 2 flying the
+simulator in sections 43 and 44. [../docs/QUICKSTART.md](../docs/QUICKSTART.md)
 has the recipes, including your own phone against the fakes by USB or
 Wi-Fi.

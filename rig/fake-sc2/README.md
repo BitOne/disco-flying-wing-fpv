@@ -25,6 +25,11 @@ fake against Parrot's FreeFlight Pro inside the emulator:
 
 `rig/fakedisco` is the helper app announcing it over mDNS (Android NSD).
 
+`make real-sc2` also runs it with `--disco`, as the Disco a real
+SkyController 2 joins over the PC's Wi-Fi: `--name` and `--serial` give it
+the Disco's identity (the one in the access point's beacon), and
+`--video-bind 127.0.0.1` keeps the camera's input port off the network.
+
 Piloting commands (TakeOff, UserTakeOff, Landing, Emergency,
 NavigateHome, Circle, PCMD) drive a flight simulation of the Disco with its
 firmware's values: take-off by throw, climb to the circling altitude and
@@ -59,6 +64,12 @@ on the control socket are the physical inputs; `sc2` prints the state.
 `fail <name> [on|off]` injects the Disco's failures (motor, magnetometer,
 pitot, sensors, camera, storage, weak link, GPS, video, motor cut-out);
 `unhandled` lists the commands nothing in the fake handles.
+
+The controller's drone manager answers the app's search and connection
+(GroundSdk's DroneFinder): `drone_add <serial> <name> [wpa2]` puts another
+Disco in range, `drone_remove <serial>` takes it away, `drones` lists them.
+Connecting to one drops the link, and 2 s later the fake Disco comes back
+under that Disco's name and serial.
 
 Protocol tests: `make fake-test` runs each `rig/tests/fake/*.probe` script
 with `disco-probe` (`src/probe.c`, a scripted ARSDK controller that
