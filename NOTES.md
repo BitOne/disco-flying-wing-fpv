@@ -21,7 +21,7 @@ What I found in the build files and on GitHub:
   later only refuse apps that target below SDK 23, so it should install on the
   FP5's current Android version.
 - **Activity:** last push March 2024. Last GitHub release v1.15, June 2020.
-  Not abandoned, but not really maintained either; the author moved on to
+  Not abandoned, but not really maintained either. The author moved on to
   OpenHD.
 - **Building:** you'll probably have to build it yourself. It needs the
   sibling repos `LiveVideo10ms` and `RenderingX` cloned in the same parent
@@ -75,8 +75,9 @@ From Parrot's open-source SDK code (`libARDiscovery`, `libmux`):
   Apple's accessory framework on iOS) and runs Parrot's "mux" protocol over
   the cable, which carries commands, telemetry and video.
 - **Controller to Disco:** the controller joins the Disco's Wi-Fi as a
-  client, using its own antennas (2.4 GHz; no 5.8 GHz unlike SkyController 1),
-  and keeps a session on port 9988. That part is the long-range link.
+  client, using its own antennas. It is 2.4 GHz only: unlike SkyController 1,
+  it has no 5.8 GHz. It keeps a session on port 9988. That part is the
+  long-range link.
 - **What that means:** over the phone's USB cable, no IP traffic reaches the
   phone. Only an app built on Parrot's SDK can use that link, so QGC and
   FPV_VR can't. Also, without Parrot's software running on the Disco, the
@@ -179,7 +180,7 @@ Video on 8888 only goes to FPV_VR, which is what we want in the headset.
    settings for the Disco's access point (channel, transmit power, country)
    may not be applied in the same way. Do a ground range test.
 4. **Maintenance:** expect manual installation (adb, cross-compiled binaries)
-   and rough edges. Early builds had GLIBC errors; the Disco build needs
+   and rough edges. Early builds had GLIBC errors. The Disco build needs
    `libiio` and `libserialport`.
 5. **Stream format on 8888:** confirm RTP vs raw H.264 before configuring
    FPV_VR_OS.
@@ -230,14 +231,17 @@ QGC plus FreeFlight-style video?
 From `mppd` strings and a Parrot developer forum thread (Parrot employee
 "Nicolas", Oct 2016 to Feb 2017):
 
-- **Video restream over Ethernet:** plug a USB-Ethernet adapter (10/100 only,
-  ASIX or similar; gigabit and USB 3.0 adapters didn't work; Parrot used
-  TrendNet TU2-ET100), the computer gets a `192.168.53.x` address by DHCP
-  (`192.168.43.x` before firmware 1.0.4), then open
-  `http://192.168.53.1:7711/video` in VLC. `mppd` answers `GET /video` with
-  an SDP (`m=video <port> RTP/AVP 96`, `a=rtpmap:96 H264/90000`; Parrot says
-  ports 55004/55005 are in the SDP) and starts copying the drone's RTP stream
-  to the requester's IP. Quality is the original stream, 480p or 720p.
+- **Video restream over Ethernet:**
+  - Plug a USB-Ethernet adapter: 10/100 only, ASIX or similar. Gigabit and
+    USB 3.0 adapters didn't work. Parrot used TrendNet TU2-ET100.
+  - The computer gets a `192.168.53.x` address by DHCP (`192.168.43.x`
+    before firmware 1.0.4).
+  - Open `http://192.168.53.1:7711/video` in VLC.
+  - `mppd` answers `GET /video` with an SDP (`m=video <port> RTP/AVP 96`,
+    `a=rtpmap:96 H264/90000`). Parrot says ports 55004/55005 are in the
+    SDP. It then starts copying the drone's RTP stream to the requester's
+    IP.
+  - Quality is the original stream, 480p or 720p.
 - Parrot quote: "only the RTP stream is forwarded ... The downside is that you
   can NOT have an ARSDK connection between a PC and a SkyController 2."
 - Parrot also confirmed the phone link is "a bulk USB channel between the two
@@ -247,7 +251,7 @@ From `mppd` strings and a Parrot developer forum thread (Parrot employee
   `arstream2_client_stream_port: 55004`, `arstream2_client_control_port:
   55005`). It rejects unsupported drone models.
 - Parrot: "the Drone will only Stream to an ARSDK-connected device". The
-  controller sends the start-stream command; the drone then sends RTP
+  controller sends the start-stream command. The drone then sends RTP
   (ARStream2 is "a simplified implementation of RTP") to 55004.
 
 ### What's missing with ArduPilot on the Disco
@@ -291,7 +295,7 @@ client (Parrot's ARSDK3 Android code has this: `UsbAccessoryActivity`,
 `ARDISCOVERY_MuxDiscovery`), exposing video and telemetry to QGC/FPV_VR on
 localhost. Since the stock mux can't tunnel arbitrary UDP, MAVLink would
 have to be translated into ARSDK messages on the Disco and back on the
-phone. Plus the Disco emulator from option S. Months of work; not worth it.
+phone. Plus the Disco emulator from option S. Months of work, not worth it.
 
 ### Verdict
 
@@ -307,19 +311,24 @@ before installing ArduPilot.
 
 The controller's kernel has `cdc_ncm`, `cdc_ether` and `asix` built in, but
 no sign of the RNDIS host driver. Android USB tethering presents the phone as
-an RNDIS or NCM network device to a USB host. If the Fairphone can be put in
-NCM tethering mode (Android 12+ reportedly has a hidden global setting for
-the USB tethering function; to verify), the phone could plug straight into
-the controller and appear as a network interface. Unknowns: whether `aoad`
-grabs the phone first (it switches AOA-capable phones to accessory mode),
-and the addressing is reversed (the phone runs DHCP), so dema-rc's scripts
-(`eth0`, `192.168.53.1`) would need changing. Worth a bench test with
-dema-rc.
+an RNDIS or NCM network device to a USB host. Android 12+ reportedly has a
+hidden global setting for the USB tethering function (to verify). If the
+Fairphone can be put in NCM tethering mode, the phone could plug straight
+into the controller and appear as a network interface.
+
+Unknowns:
+
+- Whether `aoad` grabs the phone first. It switches AOA-capable phones to
+  accessory mode.
+- The addressing is reversed: the phone runs DHCP. So dema-rc's scripts
+  (`eth0`, `192.168.53.1`) would need changing.
+
+Worth a bench test with dema-rc.
 
 ## 9. Why USB isn't the bottleneck for video
 
-- The controller is the USB **host** (its `aoad` daemon switches the phone
-  into accessory mode); the phone is the device. Not the other way round.
+- The controller is the USB **host**: its `aoad` daemon switches the phone
+  into accessory mode. The phone is the device. Not the other way round.
 - USB 2.0 high speed is 480 Mbit/s, tens of MB/s in practice with bulk
   transfers. The video is 480p or 720p H.264 at a few Mbit/s, a few percent
   of that.
@@ -349,7 +358,7 @@ equivalent, on the Fairphone 5 with its FPV headset view.
   Store, it can't download it and shows "Synchronization failed. Check your
   internet connection." Workaround: copy the `com.parrot.freeflight3` folder
   into internal storage `Android/obb/` (not the SD card). On Android 13+ a
-  file manager can't always reach `Android/obb`; `adb push` can.
+  file manager can't always reach `Android/obb`, but `adb push` can.
 - Parrot servers are gone: flight log upload, Follow Me and Flight Plan
   purchase no longer work through Parrot. Piloting and live video don't
   depend on servers.
@@ -357,7 +366,7 @@ equivalent, on the Fairphone 5 with its FPV headset view.
   - Works: Android 11, 12, 13 (including a Disco on Android 13), several
     Android 14 and 15 phones, one Android 16 report (Pixel 6, Aug 2025).
   - Problems: black live view on an Android 14 tablet (Bebop 1, Dec 2024 to
-    Jun 2025, unresolved); SkyController 2 not detected over USB on some
+    Jun 2025, unresolved). SkyController 2 not detected over USB on some
     Android 15 phones (Feb 2026). Tips: use a data USB cable, set USB mode to
     file transfer.
   - Nobody reported on the FPV/Cockpitglasses view or on a Fairphone.
@@ -390,7 +399,7 @@ inspected statically (not installed, not run):
 - No source, no changelog, no published review. Only one Android 16 report,
   from the author. It asks for internet, location, accounts and phone state
   permissions like the original. Trust is the main issue.
-- Legality: redistributing a modified Parrot app is at best grey; the author
+- Legality: redistributing a modified Parrot app is at best grey. The author
   raised it himself.
 
 ### Options
@@ -405,21 +414,21 @@ inspected statically (not installed, not run):
    Parrot-signed 5.2.7 (decompile both, compare code).
 3. **Patch FreeFlight Pro yourself** (apktool or jadx, edit smali, re-sign
    with your own key) to fix a specific problem on the Fairphone. Fine for
-   targeted fixes; class names aren't obfuscated (`com.parrot.freeflight...`),
+   targeted fixes. Class names aren't obfuscated (`com.parrot.freeflight...`),
    which helps. A full rebuild from decompiled code is not realistic (big app,
    native libraries).
 4. **Write a small app on Parrot's open-source ARSDK3.** Parrot's `Samples`
    repo (last push 2018) has an Android `SDKSample` with
    `SkyController2Drone.java`, USB accessory handling and an
    `H264VideoView`. The controller's sticks fly the Disco by themselves, so
-   the app only needs connect, video and a HUD; adding SBS rendering with lens
-   correction is a small step. Catch: the prebuilt `com.parrot:arsdk:3.14.0`
+   the app only needs connect, video and a HUD. Adding SBS rendering with
+   lens correction is a small step. Catch: the prebuilt `com.parrot:arsdk:3.14.0`
    is gone (404 on JCenter and Maven Central), so ARSDK3 must be built from
    source (`arsdk_manifests`, `repo`, old NDK) in a container, then
    modernised for current Android (targetSdk, Gradle). Estimate: 1 to 3
    weeks of evenings, mostly fighting the 2017-era build.
 
-Recommendation: try option 1 on the Fairphone first; check FPV mode, live
+Recommendation: try option 1 on the Fairphone first. Check FPV mode, live
 video and USB detection. Only if something breaks, choose between a
 targeted patch (3) and our own app (4).
 
@@ -428,10 +437,11 @@ targeted patch (3) and our own app (4).
 ### Decompiling FreeFlight Pro: reference only
 
 - Useful to read how Parrot did things (FPV renderer, Cockpitglasses
-  profiles, settings), not as the base of an open-source project: decompiled
-  Parrot code can't be republished under an open licence, the app is large
-  (two dex files, ~48 native libraries per ABI, OpenCV, a vision model) and
-  the result would never be a clean source tree.
+  profiles, settings). Not usable as the base of an open-source project:
+  - Decompiled Parrot code can't be republished under an open licence.
+  - The app is large: two dex files, ~48 native libraries per ABI, OpenCV,
+    a vision model.
+  - The result would never be a clean source tree.
 - Fine for private, targeted patches (section 10, option 3).
 
 ### Auriga Bebop: not a good base
@@ -440,13 +450,13 @@ targeted patch (3) and our own app (4).
   iOS id1455241275), FPV with HUD, head tracking, Disco ILS landing aid and
   airspeed. Last Android update July 2021 per AppFollow.
 - Decompiling it has the same problems as FreeFlight, with less to gain.
-- (No "Aurora" app found for Parrot drones; Auriga is probably the one.)
+- (No "Aurora" app found for Parrot drones. Auriga is probably the one.)
 
 ### AR.Pro 3: closed, but maintained and has a VR mode
 
 - Paid app by Shell M. Shrader (Shellware, `com.shellware.arpro3`). Listing
   claims Bebop 1/2, Disco, Mambo, SkyController integration, flight plans and
-  a "Cardboard VR mode". Built on his Unified GroundSdk (below); June 2026
+  a "Cardboard VR mode". Built on his Unified GroundSdk (below). June 2026
   commits in the fork mention an "ARPro3 parity audit", so it seems alive.
   Play Store availability and Android version support not checked.
 - A turnkey candidate if closed source is acceptable.
@@ -475,11 +485,13 @@ forum thread).
 - Fork of Parrot's **GroundSDK** (the FreeFlight 6 SDK, BSD-3-Clause,
   `Copyright (C) 2019 Parrot Drones SAS`), adding back Mambo, Bebop 1/2,
   **Disco**, Bluegrass, and controllers **SkyController 1, 2 and 3**.
-- Changes: `arsdk-ng` provides the legacy ARStream2 RTP ports at connection;
-  `arsdk-xml` re-exposes legacy commands; `groundsdk-android` holds the
-  device, instrument and peripheral support for the legacy drones (e.g.
-  `SkyController2Gamepad`, `BebopStreamServer`, `BebopLocalRtspServer`,
-  Disco checks in `DeviceModels`).
+- Changes:
+  - `arsdk-ng` provides the legacy ARStream2 RTP ports at connection.
+  - `arsdk-xml` re-exposes legacy commands.
+  - `groundsdk-android` holds the device, instrument and peripheral support
+    for the legacy drones (e.g. `SkyController2Gamepad`,
+    `BebopStreamServer`, `BebopLocalRtspServer`, Disco checks in
+    `DeviceModels`).
 - USB link to the controller is in the SDK
   (`sdkcore/.../backend/mux/ArsdkUsbMuxBackendController.java`).
 - **Headset view is already in the SDK**: package
@@ -505,7 +517,8 @@ forum thread).
 ### OpenFlight
 
 Parrot's open-source core of FreeFlight 7 (BSD-3) targets the Anafi Ai/USA
-generation; not needed here since Unified GroundSdk already covers the Disco.
+generation. Not needed here, since Unified GroundSdk already covers the
+Disco.
 Repo not verified.
 
 ### Proposed plan for an open-source "FreeFlight FPV" app
@@ -522,12 +535,16 @@ Repo not verified.
    controller's sticks fly the Disco, so no piloting UI is needed. Estimate:
    1 to 2 weeks of evenings.
 3. **Modernise**: raise targetSdk to 34/35, newer Gradle/AGP, 16 KB page
-   alignment of native libraries (needed for newer Android devices; the
-   Fairphone 5 uses 4 KB pages). Publish on GitHub, possibly F-Droid.
+   alignment of native libraries. The alignment is needed for newer Android
+   devices. The Fairphone 5 uses 4 KB pages. Publish on GitHub, possibly
+   F-Droid.
 
-Risks: one-maintainer fork; Disco + SkyController 2 over USB on recent
-Android untested by me; lens geometry made for Cockpitglasses 3 (offsets
-are adjustable, the distortion profile may need tuning for another headset).
+Risks:
+
+- One-maintainer fork.
+- Disco + SkyController 2 over USB on recent Android untested by me.
+- Lens geometry made for Cockpitglasses 3. The offsets are adjustable, but
+  the distortion profile may need tuning for another headset.
 
 ## 12. Unified GroundSdk as the base of a FreeFlight replacement (2026-11-18)
 
@@ -587,20 +604,21 @@ the Fairphone through the SkyController 2, the rest is ordinary Android work.
 
 ### Risks
 
-- Single maintainer fork; fixes for Disco + SkyController 2 issues may be on
+- Single maintainer fork. Fixes for Disco + SkyController 2 issues may be on
   us (possibly upstreamed to the fork).
 - The native build is the most fragile part (old toolchain).
 - Untested combination: Disco + SkyController 2 + recent Android.
-- Lens distortion mesh made for Cockpitglasses 3; other headsets may need a
+- Lens distortion mesh made for Cockpitglasses 3. Other headsets may need a
   different mesh.
 
 ## 13. Parrot Sphinx simulator (2026-11-18)
 
-- Sphinx is Parrot's drone simulator, not a hardware emulator board: it runs
+- Sphinx is Parrot's drone simulator, not a hardware emulator board. It runs
   the **real drone firmware** compiled for PC (`*-pc.ext2` images, managed
-  by a `firmwared` daemon) inside a simulated world (Gazebo 7 in Sphinx 1.x;
-  Unreal Engine in today's Sphinx for the Anafi generation). Apps connect to
-  the simulated drone over the network as if it were the real one.
+  by a `firmwared` daemon) inside a simulated world. The world is Gazebo 7
+  in Sphinx 1.x, and Unreal Engine in today's Sphinx for the Anafi
+  generation. Apps connect to the simulated drone over the network as if it
+  were the real one.
 - Sphinx 1.x supported Bebop 2 and Disco (firmware index listed Disco
   1.3.0 to 1.7.1). A Nov 2022 forum reply: "sphinx 1.8 and Bebop2 are not
   supported anymore". The firmware host `plf.parrot.com` no longer resolves
@@ -608,7 +626,7 @@ the Fairphone through the SkyController 2, the rest is ordinary Android work.
   Current Sphinx only simulates Anafi-family drones.
 - The fork's author used "a VM based instance of Sphinx" and has a 2020
   commit "Sphinx compatibility for legacy drones", so he still has a working
-  setup; the images might be obtainable from him.
+  setup. The images might be obtainable from him.
 - Limit for us: a simulated drone is reached over the network, so Sphinx
   can't test the SkyController 2 USB path, which is the riskiest part. It
   would only help develop HUD/telemetry and the direct Wi-Fi video path.
@@ -692,8 +710,10 @@ BSD-3-Clause (EULA 2.3). What matters for us (my reading, not legal advice):
 - 2.2(2): don't reverse engineer or decompile parts of the SDK that aren't
   provided as source. We only use source.
 - 2.2(3): our source must carry "Portions copyright (c) 2019–Present PARROT
-  DRONES SAS. All rights reserved." where our own copyright notice is
-  (in `NOTICE` and `README.md`, kept out of `LICENSE` so GitHub detects plain BSD-3-Clause; also to put in source file headers).
+  DRONES SAS. All rights reserved." where our own copyright notice is.
+  It is in `NOTICE` and `README.md`. It is kept out of `LICENSE` so
+  GitHub detects plain BSD-3-Clause. It should also go in source file
+  headers.
 - Sphinx has its own licence (testing only, no modification); not used.
 - 4.3: Parrot warns that modifying the SDK may affect drone control and
   cause damage or injury; relevant once we patch the fork.
@@ -778,18 +798,18 @@ was).
   `MagnetoCalibrationRequiredState(0)`.
 - Only one controller at a time: other GroundSdk apps on the emulator auto
   connect to the in-emulator Disco over Wi-Fi, so they are force-stopped.
-- Piloting from FreeFlight over Wi-Fi: no take-off button for a Disco
-  without a SkyController ("A remote controller is required to pilot the
-  drone"); LANDING (with a dropdown) and return home / STOP RTH work and
-  send `Ardrone3.Piloting.Landing` and `NavigateHome(1/0)`. FreeFlight also
-  streams PCMD at about 25 Hz while connected. Its HUD shows altitude only
-  with a GPS fix, and the distance from the phone's own location.
+- Piloting from FreeFlight over Wi-Fi: there is no take-off button for a
+  Disco without a SkyController ("A remote controller is required to pilot
+  the drone"). LANDING (with a dropdown) and return home / STOP RTH work.
+  They send `Ardrone3.Piloting.Landing` and `NavigateHome(1/0)`. FreeFlight
+  also streams PCMD at about 25 Hz while connected. Its HUD shows altitude
+  only with a GPS fix, and the distance from the phone's own location.
 - GroundSdk (demo HUD, `ManualFlightPilotingItf.smartTakeOffLand`) sends
-  `TakeOff` for the Disco (or `UserTakeOff(1)` when the drone reports it is
-  moving, for a thrown take-off) and `Emergency` for the cut-out button; its
-  return home sends `NavigateHome(1)` and needs `NavigateHomeStateChanged`
-  to be available.
-- FPV mode (Cockpitglasses 1/2, manual/auto) is in Interface settings; on a
+  `TakeOff` for the Disco. When the drone reports it is moving, it sends
+  `UserTakeOff(1)` instead, for a thrown take-off. The cut-out button sends
+  `Emergency`. Its return home sends `NavigateHome(1)` and needs
+  `NavigateHomeStateChanged` to be available.
+- FPV mode (Cockpitglasses 1/2, manual/auto) is in Interface settings. On a
   Disco it is toggled from the SkyController, so it can't be shown here.
 
 ## 20. Emulating the SkyController 2 USB link in the emulator (2026-11-19)
@@ -805,48 +825,51 @@ Findings on the Android 15 x86_64 emulator (kernel 6.6 GKI):
   `accessoryusb_func`, `acc_ctrlrequest`), although no `F_ACC` option
   shows in `/proc/config.gz`. `mkdir functions/accessory.gs2` in the
   configfs gadget `g1` creates `/dev/usb_accessory`.
-- The USB Gadget HAL is the AOSP example stub and `sys.usb.configfs=0`:
-  nothing configures the gadget; `UsbDeviceManager` uses its legacy
-  handler (properties `sys.usb.config` / `sys.usb.state`, set by
-  `init.usb.rc`; the sysfs writes fail harmlessly).
+- The USB Gadget HAL is the AOSP example stub and `sys.usb.configfs=0`.
+  Nothing configures the gadget. `UsbDeviceManager` uses its legacy
+  handler: properties `sys.usb.config` / `sys.usb.state`, set by
+  `init.usb.rc`. The sysfs writes fail harmlessly.
 - `UsbDeviceManager` ignores accessories unless the
-  `android.hardware.usb.accessory` feature is declared, and the emulator
-  image doesn't declare it: added to `/system/etc/permissions` (emulator
-  with `-writable-system`, `adb remount` twice with a reboot, then a
-  reboot to load it).
+  `android.hardware.usb.accessory` feature is declared. The emulator
+  image doesn't declare it, so we added it to `/system/etc/permissions`.
+  Steps: start the emulator with `-writable-system`, run `adb remount`
+  twice with a reboot, then reboot to load it.
 - With the gadget bound to `dummy_udc.0`, the phone appears to itself as
   USB device 18d1:2d01 on `usb1`. A host program (root, usbfs) can then
-  do the AOA handshake (51 protocol, 52 strings, 53 start): the kernel
-  raises `ACCESSORY=START`, Android switches to `accessory,adb`, and after
-  a re-enumeration (UDC unbind/bind, the HAL's job on a phone) it reports
-  "entering USB accessory mode", broadcasts `USB_ACCESSORY_ATTACHED` and
-  shows "Open Disco FPV to handle ...?". GroundSdk then opens the accessory
-  and runs mux on it.
+  do the AOA handshake (51 protocol, 52 strings, 53 start). Then:
+  - the kernel raises `ACCESSORY=START`;
+  - Android switches to `accessory,adb`;
+  - after a re-enumeration (UDC unbind/bind, the HAL's job on a phone),
+    it reports "entering USB accessory mode", broadcasts
+    `USB_ACCESSORY_ATTACHED` and shows "Open Disco FPV to handle ...?".
+
+  GroundSdk then opens the accessory and runs mux on it.
 - Each USB function change restarts `adbd` (through `none`), and init
-  kills everything in adbd's cgroup: a helper started from `adb shell`
+  kills everything in adbd's cgroup. So a helper started from `adb shell`
   must move itself out (`/sys/fs/cgroup/cgroup.procs`). The test runner's
   adb calls retry once after `wait-for-device`.
 - Result: `aoa-host/aoa_host.c` (NDK, runs in the emulator) plays the
-  SkyController's USB side and relays to `fake-sc2 --mux`; `make
-  check-usb` runs all app scenarios this way, green, including a real
-  unplug and replug (`unplug` on the fake closes the session; aoa-host
-  unbinds and rebinds the gadget and does the handshake again).
+  SkyController's USB side and relays to `fake-sc2 --mux`. `make
+  check-usb` runs all app scenarios this way, green. This includes a real
+  unplug and replug: `unplug` on the fake closes the session, and
+  aoa-host unbinds and rebinds the gadget and does the handshake again.
 
 - **FreeFlight Pro over the emulated USB** (2026-11-19): with
   `make emu-usb`, our app uninstalled and FreeFlight installed, Android
-  offers "Open FreeFlight Pro to handle Fake SkyController 2"; FreeFlight
-  then connects to the fake SkyController 2 and the Disco behind it, shows
-  the controller page (USB icon, battery, serial, versions), live video,
-  telemetry, and, with a controller present, its hand-launch and
-  Cockpitglasses buttons. Gaps it showed, fixed in the fake: controller
-  serial (`ProductSerialChanged`) and magnetometer calibration
-  (`MagnetoCalibrationState` and `V2`, else a red CALIBRATION alert).
-  FreeFlight keeps a stuck frame when the stream's resolution changes
-  mid-stream (test pattern 1280x720 to another size): the simulator's
-  camera is 1280x720 too. FreeFlight takes off a Disco from the
-  controller's own take-off button (no app command): fake-sc2's `button
-  takeoff` / `button rth` on a button the app didn't grab now act on the
-  drone like the real controller. Reference screenshots of FreeFlight's
+  offers "Open FreeFlight Pro to handle Fake SkyController 2". FreeFlight
+  then connects to the fake SkyController 2 and the Disco behind it. It
+  shows the controller page (USB icon, battery, serial, versions), live
+  video and telemetry. With a controller present, it also shows its
+  hand-launch and Cockpitglasses buttons. Gaps it showed, fixed in the
+  fake: controller serial (`ProductSerialChanged`) and magnetometer
+  calibration (`MagnetoCalibrationState` and `V2`, else a red CALIBRATION
+  alert). FreeFlight keeps a stuck frame when the stream's resolution
+  changes mid-stream (test pattern 1280x720 to another size), so the
+  simulator's camera is 1280x720 too. FreeFlight takes off a Disco from
+  the controller's own take-off button, with no app command. So
+  fake-sc2's `button takeoff` / `button rth` on a button the app didn't
+  grab now act on the drone like the real controller. Reference
+  screenshots of FreeFlight's
   Cockpitglasses mode flying the simulated Disco:
   `docs/screenshots/freeflight-cockpitglasses-sim.png` (small central
   green text cluster, dashed horizon, centre marker, home arrows).
@@ -883,14 +906,18 @@ Chosen stack (all in Docker, `make sim`):
   - GStreamer captures the Xvfb display (ximagesrc), H.264 intra-refresh,
     RTP to fake-sc2's video input: the same path as the test pattern.
 - **Bridge** (`sim/bridge`, TypeScript, own minimal MAVLink codec, no npm
-  runtime dependency): SITL telemetry (attitude, position, speeds, VFR_HUD,
-  battery, GPS, home) to fake-sc2's control socket at 10 Hz (`sim
-  external`); the app's piloting commands, queued by fake-sc2 (`events`),
-  to ArduPlane: take-off = mode TAKEOFF + arm, then LOITER at 50 m
-  (circling, the Disco's "hovering"); return home = RTL, stop = LOITER;
-  landing = a two-item mission (home, NAV_LAND at home) in AUTO; emergency
-  = forced disarm. Flying states map Disco semantics (`model.ts`,
-  unit-tested). `--auto-takeoff` takes off once the EKF uses GPS.
+  runtime dependency). It sends SITL telemetry (attitude, position,
+  speeds, VFR_HUD, battery, GPS, home) to fake-sc2's control socket at
+  10 Hz (`sim external`). It sends the app's piloting commands, queued by
+  fake-sc2 (`events`), to ArduPlane:
+  - take-off = mode TAKEOFF + arm, then LOITER at 50 m (circling, the
+    Disco's "hovering");
+  - return home = RTL, stop = LOITER;
+  - landing = a two-item mission (home, NAV_LAND at home) in AUTO;
+  - emergency = forced disarm.
+
+  Flying states map Disco semantics (`model.ts`, unit-tested).
+  `--auto-takeoff` takes off once the EKF uses GPS.
 - fake-sc2's control socket now takes several clients (tests and the
   bridge at once).
 - Check: `tests/scenarios/sim-flight.yaml` (circling at about 50 m, live
@@ -976,14 +1003,20 @@ them.
   channel, WPA2 key.
 - Alerts from the battery level (low 20 %, critical 10 %, almost empty 5 %:
   assumed thresholds), or forced (`alert`).
-- Flight: the controller's sticks (`sticks`) or the app's PCMD fly it
-  manually (bank to turn, pitch to climb, throttle for speed, inverted
-  pitch mode), `Piloting.Circle` circles where it is, return home flies
-  over home then circles it (asked, after `return_home_delay` without the
-  controller, on a critical battery), circular landing at the firmware's
-  speed and slope with `LandingStateChanged SPIRAL`, geofence, battery
-  drain (45 min), flight plan playing/paused/stopped (takes off if needed,
-  then circles home), `Common.Reboot` (the Disco gone for 15 s).
+- Flight:
+  - the controller's sticks (`sticks`) or the app's PCMD fly it manually
+    (bank to turn, pitch to climb, throttle for speed, inverted pitch
+    mode);
+  - `Piloting.Circle` circles where it is;
+  - return home flies over home then circles it. It starts when asked,
+    after `return_home_delay` without the controller, or on a critical
+    battery;
+  - circular landing at the firmware's speed and slope with
+    `LandingStateChanged SPIRAL`;
+  - geofence, battery drain (45 min);
+  - flight plan playing/paused/stopped (takes off if needed, then circles
+    home);
+  - `Common.Reboot` (the Disco gone for 15 s).
 - With the simulator (`sim external`): `Piloting.Circle` = LOITER, the
   sticks = ArduPlane FBWB with RC overrides (checked: stick back climbs,
   centred holds altitude and heading), the circling settings become
@@ -1083,20 +1116,23 @@ ARSDK frame and acknowledgement with its time):
   of aoa-host writing it: the frames are received at once, the
   acknowledgements leave late.
 - The cause is in FreeFlight's network library (ARSDK3 libARNetwork,
-  open source, read on GitHub): an acknowledgement wakes the sender
-  thread only when the acknowledgement queue was empty; queued
-  acknowledgements then go out one per sender cycle (130 to 155 ms here,
-  the wait being its own commands' 150 ms acknowledgement timeout); it
-  acknowledges duplicates too; and acknowledgements of its own commands are
-  only noticed at the next cycle, so its commands "time out" although the
-  acknowledgement came back in about 10 ms, and it re-sends them.
-- The fake (arsdk-ng, like the real SkyController 2: its firmware's
-  libarsdk has the same table, 150 ms and 5 retries) retries after 150 ms:
-  once one acknowledgement is late (FreeFlight's slow start in the
-  emulator), each retry adds a duplicate acknowledgement to FreeFlight's
-  queue, which never empties, and the lag only grows. FreeFlight's
-  repeated requests (the Wi-Fi channel list, 21 acknowledged answers each,
-  asked again every few seconds) feed it.
+  open source, read on GitHub):
+  - an acknowledgement wakes the sender thread only when the
+    acknowledgement queue was empty;
+  - queued acknowledgements then go out one per sender cycle (130 to
+    155 ms here, the wait being its own commands' 150 ms acknowledgement
+    timeout);
+  - it acknowledges duplicates too;
+  - acknowledgements of its own commands are only noticed at the next
+    cycle. So its commands "time out" although the acknowledgement came
+    back in about 10 ms, and it re-sends them.
+- The fake retries after 150 ms. It uses arsdk-ng, like the real
+  SkyController 2: its firmware's libarsdk has the same table, 150 ms and
+  5 retries. Once one acknowledgement is late (FreeFlight's slow start in
+  the emulator), each retry adds a duplicate acknowledgement to
+  FreeFlight's queue. The queue never empties, and the lag only grows.
+  FreeFlight's repeated requests feed it: the Wi-Fi channel list, 21
+  acknowledged answers each, asked again every few seconds.
 
 Whether a real phone falls into the same trap is for the bench: it should
 be faster to start, but the library behaves the same. For the test rig,
@@ -1154,13 +1190,13 @@ stay black.
 
 ### Moving map
 
-Track-up moving map (HUD mode, or over any mode with the controller's map
-button, B by default, while held or until pressed again): the trail, home,
-north, range ring. The last GPS position is kept (saved every 2 s, a
-setting) and shown with its age when the fix or the link is lost, also in
-the settings screen after a restart. Map backgrounds (XYZ Web Mercator
-tiles, drawn by the app, rotated with the map, cached on disk for offline
-use):
+Track-up moving map: the trail, home, north, range ring. It shows in HUD
+mode, or over any mode with the controller's map button (B by default),
+while held or until pressed again. The last GPS position is kept (saved
+every 2 s, a setting). It is shown with its age when the fix or the link
+is lost, and also in the settings screen after a restart. Map backgrounds
+are XYZ Web Mercator tiles, drawn by the app, rotated with the map and
+cached on disk for offline use:
 - OpenStreetMap: tiles as viewed only; its tile usage policy forbids bulk
   downloads, so no "download ahead";
 - IGN aerial photos of France (Géoplateforme WMTS, Licence Ouverte, about
@@ -1173,67 +1209,73 @@ tiles) through 10.0.2.2, allowed in cleartext in debug builds only.
 
 ### Head tracking
 
-The Disco's camera is a 1080p fisheye; the stream is a window in it,
+The Disco's camera is a 1080p fisheye. The stream is a window in it,
 moved digitally (`Camera.OrientationV2`, tilt and pan, GroundSdk's
 Gimbal pitch and yaw). In the headset view, the phone's game rotation
-vector (gyroscope and accelerometer, no compass) points it: the head's
-look direction (the phone's -Z axis) relative to the pose when tracking
-starts or is recentred, within the camera's range (+-80 deg assumed), at
-most 10 orientations a second, on changes of 1 deg (`HeadTracker`,
-`HeadMath`). The HUD's centre indicator (`CenterIndicatorView`) shows
-where the centred view is: a ring at the nose's place in the picture, or
-an arrow and CENTER on the edge of the HUD area when it is out of sight;
-the fighter horizon follows the view (roll and pitch for the look
-direction, `HeadMath.viewAttitude`). The recentre button (A by default, a
-setting) makes the current head pose the centred view and centres the
-camera; outside the headset it just centres the camera. The controller's
-slider still moves the camera too; the head's next move takes over. In the
+vector (gyroscope and accelerometer, no compass) points it
+(`HeadTracker`, `HeadMath`):
+- it follows the head's look direction (the phone's -Z axis), relative
+  to the pose when tracking starts or is recentred;
+- within the camera's range (+-80 deg assumed);
+- at most 10 orientations a second, on changes of 1 deg.
+
+The HUD's centre indicator (`CenterIndicatorView`) shows where the
+centred view is: a ring at the nose's place in the picture, or an arrow
+and CENTER on the edge of the HUD area when it is out of sight. The
+fighter horizon follows the view (roll and pitch for the look direction,
+`HeadMath.viewAttitude`). The recentre button (A by default, a setting)
+makes the current head pose the centred view and centres the camera.
+Outside the headset it just centres the camera. The controller's slider
+still moves the camera too, and the head's next move takes over. In the
 simulator, the pan turns FlightGear's view (heading offset).
 
 ## 24. A better simulator view than FlightGear (research, 2026-11-19)
 
-Question: FlightGear is heavy and shows little near the ground (flat
-textured terrain, coarse photos, no buildings or trees at 50 m). Web
-research only (nothing installed); Intel GPU and headless feasibility
-from documentation and forums, not tried.
+Question: FlightGear is heavy and shows little near the ground: flat
+textured terrain, coarse photos, no buildings or trees at 50 m. This was
+web research only, nothing installed. Intel GPU and headless feasibility
+come from documentation and forums, not tried.
 
 - **Google Photorealistic 3D Tiles** (in any 3D Tiles renderer): not
-  available to projects with an EEA billing address since July 2025 (HTTP
-  403); terms forbid caching beyond the headers and offline use and require
-  the Google attribution on screen; users report blurry, late-loading
-  meshes at drone heights (10 to 500 ft). Not a fix for take-off and
-  landing heights even where available.
+  available to projects with an EEA billing address since July 2025
+  (HTTP 403). The terms forbid caching beyond the headers and offline
+  use, and require the Google attribution on screen. Users report blurry,
+  late-loading meshes at drone heights (10 to 500 ft). Even where
+  available, it is not a fix for take-off and landing heights.
 - **French open data** is the realistic source: IGN BD ORTHO 20 cm photos
   (Etalab 2.0, WMTS), LiDAR HD terrain (50 cm, Etalab 2.0), BD TOPO
   buildings with heights (no official 3D Tiles stream: to convert).
   Grenoble-Alpes Métropole publishes a 1 m terrain model (licence not
   stated).
-- **CesiumJS in Chromium** (Apache 2.0): SITL stays the only physics; a
-  page sets the camera from SITL's pose (MAVLink or the native-fdm
-  packets we already relay) over a WebSocket; IGN photos on LiDAR terrain,
-  extruded buildings as 3D Tiles; captured from Xvfb by the existing
-  GStreamer pipeline. Headless Chromium falls back to software rendering
-  unless told otherwise (`--enable-gpu`, `--use-angle=vulkan`): to check on
-  this Intel iGPU in Docker first. Cesium ion's free plan is
-  non-commercial (15 GB a month); self-hosting the IGN data avoids it.
-  Lowest effort, TypeScript, about 1 GB of memory.
+- **CesiumJS in Chromium** (Apache 2.0): SITL stays the only physics. A
+  page sets the camera from SITL's pose over a WebSocket (MAVLink or the
+  native-fdm packets we already relay). It shows IGN photos on LiDAR
+  terrain and extruded buildings as 3D Tiles. The existing GStreamer
+  pipeline captures it from Xvfb. Headless Chromium falls back to
+  software rendering unless told otherwise (`--enable-gpu`,
+  `--use-angle=vulkan`): to check on this Intel iGPU in Docker first.
+  Cesium ion's free plan is non-commercial (15 GB a month). Self-hosting
+  the IGN data avoids it. Lowest effort, TypeScript, about 1 GB of
+  memory.
 - **osgEarth** (MIT): OpenSceneGraph like FlightGear, so the same
-  VirtualGL EGL path should work; 3D Tiles through Cesium Native; needs a
+  VirtualGL EGL path should work. 3D Tiles through Cesium Native. Needs a
   small C++ viewer.
 - **Unreal Engine 5** with Cesium for Unreal (AirSim / Colosseum or a pose
-  driven camera): the best photorealism (vegetation) but multi-GB, fragile
-  headless in containers, Intel Arc crash reports on Linux, Colosseum's
-  maintenance uneven; AirSim flies no planes.
+  driven camera): the best photorealism (vegetation). But it is multi-GB
+  and fragile headless in containers, there are Intel Arc crash reports
+  on Linux, and Colosseum's maintenance is uneven. AirSim flies no
+  planes.
 - **Gazebo** with ardupilot_gazebo (LGPL): computes its own physics (the
-  Disco would need modelling), no 3D Tiles, heightmaps with photos near the
-  ground: not clearly better. **X-Plane 12** (commercial, Intel Arc on
-  Linux unreliable, no headless), **RealFlight** (Windows) and **Webots**
-  (no fixed wing with ArduPilot): rejected.
+  Disco would need modelling). No 3D Tiles: heightmaps with photos near
+  the ground. Not clearly better.
+- Rejected: **X-Plane 12** (commercial, Intel Arc on Linux unreliable, no
+  headless), **RealFlight** (Windows) and **Webots** (no fixed wing with
+  ArduPilot).
 - **FlightGear** with photoscenery (orthophotos as terrain textures) and
   osm2city buildings: the cheapest step, terrain stays coarse.
 
-Recommendation: CesiumJS in Chromium with IGN data, moved by the bridge;
-fallback osgEarth; FlightGear with IGN photoscenery as an interim step;
+Recommendation: CesiumJS in Chromium with IGN data, moved by the bridge.
+Fallback: osgEarth. Interim step: FlightGear with IGN photoscenery.
 Unreal only if photorealism with vegetation becomes a must. First step:
 check WebGL on the GPU in the container (`chrome://gpu`).
 
@@ -1271,11 +1313,11 @@ Screenshots: `docs/screenshots/flightgear-onboard.jpg`,
 `cesium-onboard.jpg`.
 
 Conclusion: Gazebo for now. Near the ground it is the only one with real
-objects to fly around and judge height by, it gives the line-of-sight view,
-and the flight is physical (a wing with lift, drag and a thrown launch)
-instead of a view moved by SITL. CesiumJS is the way to fly a real place;
-the two can meet: the world generator can place OSM buildings and lay the
-IGN photos as the ground of a Gazebo world (T6.7).
+objects to fly around and judge height by. It gives the line-of-sight
+view. Its flight is physical (a wing with lift, drag and a thrown
+launch), not a view moved by SITL. CesiumJS is the way to fly a real
+place. The two can meet: the world generator can place OSM buildings and
+lay the IGN photos as the ground of a Gazebo world (T6.7).
 
 How the Gazebo simulator works (`docker/gazebo`, `sim/gazebo`):
 
@@ -1284,60 +1326,61 @@ How the Gazebo simulator works (`docker/gazebo`, `sim/gazebo`):
   inside Gazebo, a separate program), the Fuel models downloaded at build
   time. gz-transport's CMake files want `cppzmq-dev`.
 - SITL runs ArduPlane with `--model JSON:127.0.0.1` and ArduPilot's
-  `gazebo-zephyr.parm` (plus `sim/disco.parm`); Gazebo's ArduPilotPlugin
+  `gazebo-zephyr.parm` (plus `sim/disco.parm`). Gazebo's ArduPilotPlugin
   exchanges servo outputs and sensor data with it on UDP 9002/9003 in lock
   step. `docker/sitl/run-sitl.sh` takes `SITL_MODEL` and `SITL_DEFAULTS`.
 - `sim/gazebo/models/disco_zephyr`: ardupilot_gazebo's Zephyr with its
   links inlined (a DetachableJoint cannot name a link inside an included
-  model), a nose camera (1280x720, 80 degrees, 5 degrees down) streamed by
-  ardupilot_gazebo's GstCameraPlugin (RTP H.264 to 127.0.0.1:5600) once
-  enabled. `run-gazebo.sh` re-encodes it like the Disco's stream (intra
-  refresh, RTCP) to fake-sc2's 55004/55005 and keeps a frame a second in
-  `/tmp/camera.jpg`.
+  model). It has a nose camera (1280x720, 80 degrees, 5 degrees down),
+  streamed by ardupilot_gazebo's GstCameraPlugin (RTP H.264 to
+  127.0.0.1:5600) once enabled. `run-gazebo.sh` re-encodes it like the
+  Disco's stream (intra refresh, RTCP) to fake-sc2's 55004/55005 and
+  keeps a frame a second in `/tmp/camera.jpg`.
 - The Zephyr's frame is x left, y back, z up, as the plugin says. Its
-  worlds spawn it rolled -90 degrees, standing on its tail (pitch 90: the
-  take-off check refuses with "Bad launch AUTO"). Flat on its belly it
+  worlds spawn it rolled -90 degrees, standing on its tail (pitch 90), and
+  the take-off check refuses with "Bad launch AUTO". Flat on its belly it
   rests 17 degrees nose down and only skids when the motor runs, so it
   cannot take off by rolling either.
 - Hand launch, like the real Disco: the world's "hand" model (fixed to the
-  world, 1.5 m up) holds the Zephyr level with a DetachableJoint; after
-  arming in TAKEOFF the bridge sends `throw <heading>` over UDP 5410 to
-  `gz-helper.py` (Python: Gazebo's transport has Python bindings in the
-  image, none for Node), which releases it and pushes it for 0.3 s with
-  the ApplyLinkWrench system to 13 m/s, 12 degrees up. It climbs to 50 m
-  and circles. Without Gazebo nobody listens and SITL's own model rolls.
+  world, 1.5 m up) holds the Zephyr level with a DetachableJoint. After
+  arming in TAKEOFF, the bridge sends `throw <heading>` over UDP 5410 to
+  `gz-helper.py`. The helper is Python because Gazebo's transport has
+  Python bindings in the image, none for Node. It releases the Zephyr and
+  pushes it for 0.3 s with the ApplyLinkWrench system to 13 m/s, 12
+  degrees up. It climbs to 50 m and circles. Without Gazebo nobody listens
+  and SITL's own model rolls.
 - The world is generated (`sim/bridge/src/gazebo-world.ts`, `make
   sim-world`, fixed seed): a 4 km ground plane (low friction), a road and
   two rows of houses 250 m north, a wood south-west, a hedgerow of oaks,
   scattered trees. Fuel's Open Robotics models (CC-BY 4.0) were made for
-  Gazebo Classic and colour their meshes with Ogre material scripts, which
-  Harmonic ignores (black shapes): the generator writes wrappers
-  (`models/fuel_*`) using their meshes with the textures as PBR albedo
-  maps. The water tower's mesh names a texture file Fuel does not resolve
-  (it shows untextured).
+  Gazebo Classic. They colour their meshes with Ogre material scripts,
+  which Harmonic ignores (black shapes). So the generator writes wrappers
+  (`models/fuel_*`) that use their meshes with the textures as PBR albedo
+  maps. The water tower's mesh names a texture file Fuel does not
+  resolve, so it shows untextured.
 - `make sim-view`: Gazebo's GUI in a container on the host's X display
-  (`DISPLAY`, `XAUTHORITY` mounted; XWayland here), a minimal GUI
-  configuration with the CameraTracking plugin: its camera moves to the
-  pilot's position (`PILOT=0,-15,1.7`) through `/gui/move_to/pose`, then
+  (`DISPLAY`, `XAUTHORITY` mounted; XWayland here). It uses a minimal GUI
+  configuration with the CameraTracking plugin. Its camera moves to the
+  pilot's position (`PILOT=0,-15,1.7`) through `/gui/move_to/pose`. Then
   `/gui/track` in TRACK mode turns it to keep the Disco in view.
-  MinimalScene's `horizontal_fov` is in degrees; 40 is about the angle a
+  MinimalScene's `horizontal_fov` is in degrees. 40 is about the angle a
   monitor fills in the eyes, so the Disco shows at its true apparent size
   (a speck at 300 m, as in real line-of-sight flying). `VIEW=chase`:
-  FOLLOW_LOOK_AT 8 m behind, 2 m up (pgains 0.5 and 1; 0.05 lags tens of
+  FOLLOW_LOOK_AT 8 m behind, 2 m up, pgains 0.5 and 1 (0.05 lags tens of
   metres behind).
-- Gazebo's transport partition defaults to hostname:username: the server
+- Gazebo's transport partition defaults to hostname:username. The server
   and the view (run as the host user for the X display) did not see each
   other until both set `GZ_PARTITION=disco-fpv`.
 - Rendering is on the GPU: the server opens `/dev/dri/renderD128` and
   loads Mesa's gallium driver (EGL headless).
 
 CesiumJS probe (`sim/cesium`, `docker/cesium`): Playwright's image with
-Mesa's Vulkan driver added; without it Chromium falls back to SwiftShader
+Mesa's Vulkan driver added. Without it Chromium falls back to SwiftShader
 (3.4 frames/s). `--use-angle=vulkan` then renders on the iGPU ("ANGLE
-(Intel, Vulkan 1.4.318 (Intel(R) Graphics (LNL)))"). IGN's WMTS
-orthophotos as imagery, OSM buildings from Overpass extruded (height, or
-levels x 3 + 2 m, else 8 m; Overpass answers 502 when busy: retried), a
-camera flying an 80 m circle at 50 m. Not wired to the bridge nor
+(Intel, Vulkan 1.4.318 (Intel(R) Graphics (LNL)))"). It shows IGN's WMTS
+orthophotos as imagery and OSM buildings from Overpass, extruded: height,
+or levels x 3 + 2 m, else 8 m. Overpass answers 502 when busy: retried. A
+camera flies an 80 m circle at 50 m. Not wired to the bridge nor
 streamed.
 
 Sources: https://github.com/ArduPilot/ardupilot_gazebo ,
@@ -1352,61 +1395,73 @@ https://wiki.openstreetmap.org/wiki/Overpass_API
 ### Camera tilt and pan, textured world (2026-11-20)
 
 Camera tilt and pan in Gazebo: the nose camera sits on a gimbal of two
-revolute joints (pan about the wing's up axis, tilt carrying
-`camera_link`, 5 g links, the 5 degree nose down offset kept), each driven
-by a JointPositionController in velocity mode so it moves straight to its
-target without springiness (Gazebo asks for an effort limit on such joints
-or it ignores their range). The bridge sends `cam <tilt> <pan>` (degrees,
-positive up and right) to `gz-helper.py` every 0.5 s, so a restarted
-Gazebo or a lost datagram catches up; the helper publishes the joint
-targets on `/disco/camera/tilt` and `/disco/camera/pan`. Checked in
-flight: the controller's tilt slider (fake `axis left_slider`) took the
-view straight down; pan was checked with `cam -10 70` sent to the helper
-directly, since the fake's control socket cannot set it.
+revolute joints. Pan turns about the wing's up axis, tilt carries
+`camera_link`. The links weigh 5 g, and the 5 degree nose down offset is
+kept. Each joint is driven by a JointPositionController in velocity mode,
+so it moves straight to its target without springiness. Gazebo asks for
+an effort limit on such joints, or it ignores their range. The bridge
+sends `cam <tilt> <pan>` (degrees, positive up and right) to
+`gz-helper.py` every 0.5 s, so a restarted Gazebo or a lost datagram
+catches up. The helper publishes the joint targets on
+`/disco/camera/tilt` and `/disco/camera/pan`. Checked in flight: the
+controller's tilt slider (fake `axis left_slider`) took the view straight
+down. Pan was checked with `cam -10 70` sent to the helper directly,
+since the fake's control socket cannot set it.
 
-The ground is now textured: `gazebo-world.ts` writes `models/disco_ground`
-with flat OBJ meshes whose UVs are world coordinates, so ambientCG
+The ground is now textured. `gazebo-world.ts` writes `models/disco_ground`
+with flat OBJ meshes whose UVs are world coordinates. So ambientCG
 textures (CC0, 1K colour maps, downloaded into the image under
-`/opt/disco-textures`) repeat every 4 to 10 m (a plain SDF plane stretches
-one texture over all of it). There is a meadow, a patchwork of fields
-turned 12 degrees (lush, dry, ploughed, stubble, mown) with grass margins
-and oak hedgerows near the field, the mown take-off strip, dirt tracks, an
-asphalt road, a gravel forecourt and a pond with trees, at heights of 4 to
-10 cm so layers do not flicker. Cost: 232 trees instead of 155; Gazebo
-231 % CPU and 1.16 GB (was 220 % and 1.0 GB), camera 23.8 fps,
-real-time factor mostly 0.95 to 1.0. Seen from 50 m the textures blur to
-an even colour and the stubble texture shows 10 m stripes (a large-scale
-colour variation would help); the water tower's texture still fails to
-load. Screenshots: `docs/screenshots/gazebo-onboard*.jpg`,
-`gazebo-chase.jpg`.
+`/opt/disco-textures`) repeat every 4 to 10 m. A plain SDF plane
+stretches one texture over all of it. The ground has a meadow, a
+patchwork of fields turned 12 degrees (lush, dry, ploughed, stubble,
+mown) with grass margins and oak hedgerows near the field, the mown
+take-off strip, dirt tracks, an asphalt road, a gravel forecourt and a
+pond with trees. The layers sit at heights of 4 to 10 cm so they do not
+flicker.
+
+Cost: 232 trees instead of 155. Gazebo 231 % CPU and 1.16 GB (was 220 %
+and 1.0 GB), camera 23.8 fps, real-time factor mostly 0.95 to 1.0. Seen
+from 50 m the textures blur to an even colour. The stubble texture shows
+10 m stripes (a large-scale colour variation would help). The water
+tower's texture still fails to load. Screenshots:
+`docs/screenshots/gazebo-onboard*.jpg`, `gazebo-chase.jpg`.
 
 Note: after a `make sim`, the fake's own flight model stays off (the
-bridge drove it), so scenarios that rely on it (`app-map`: the Disco
+bridge drove it). So scenarios that rely on it (`app-map`: the Disco
 circling home) fail until the fake is restarted (`make fake`).
 
 ### A nicer world to fly in (2026-11-20)
 
-`gazebo-world.ts` now lays out about 6 by 6 km of detailed countryside
-(fields, roads and river within 3 km of the strip, the meadow on to 10 km
-so its edge isn't seen): each field one of four tints so the patchwork
-reads from altitude, crop and stubble textures coarser and turned with the
-fields (rows instead of 10 m stripes), a meandering river with a tree line,
-a lake, two crossing roads with the village and a new hamlet, two dark
-forests with trees on their edges, three gentle hills with mesh collision
-(more than 1 km away; the take-off area stays flat), a 60 m red and white
-radio mast and a red barn with a silo west of the strip as landmarks, and
-the strip itself 380 by 26 m in lighter mown grass with white threshold
-bars and centreline dashes. The water tower (its mesh points at a texture
-that isn't there) and the untextured grey office building are gone,
-replaced by the mast and the farm, built from plain shapes. Objects stay
-off water, roads, the strip and the hills; the generator clears its old
-output first. Trees went from 232 to 274. Flown back to back on the same
-loaded machine, Gazebo used about the same CPU (132 to 147 % against
-134 %), the camera gave 15 to 16 fps against 13, and memory rose from 1.25
-to 1.46 GB. Screenshots: `docs/screenshots/gazebo-onboard.jpg`,
-`gazebo-strip.jpg`, `gazebo-overview.jpg`, `gazebo-chase.jpg`,
-`gazebo-line-of-sight.jpg`. Left: far woods are dark ground with trees on
-their edges only; the GUI views' sky is plain grey.
+`gazebo-world.ts` now lays out about 6 by 6 km of detailed countryside.
+Fields, roads and river lie within 3 km of the strip. The meadow goes on
+to 10 km so its edge isn't seen. The world has:
+
+- fields in one of four tints each, so the patchwork reads from altitude
+- crop and stubble textures, coarser and turned with the fields (rows
+  instead of 10 m stripes)
+- a meandering river with a tree line, and a lake
+- two crossing roads with the village and a new hamlet
+- two dark forests with trees on their edges
+- three gentle hills with mesh collision, more than 1 km away (the
+  take-off area stays flat)
+- as landmarks, a 60 m red and white radio mast, and a red barn with a
+  silo west of the strip
+- the strip itself, 380 by 26 m, in lighter mown grass with white
+  threshold bars and centreline dashes.
+
+The water tower (its mesh points at a texture that isn't there) and the
+untextured grey office building are gone. The mast and the farm, built
+from plain shapes, replace them. Objects stay off water, roads, the strip
+and the hills. The generator clears its old output first. Trees went from
+232 to 274.
+
+Flown back to back on the same loaded machine: Gazebo used about the
+same CPU (132 to 147 % against 134 %), the camera gave 15 to 16 fps
+against 13, and memory rose from 1.25 to 1.46 GB. Screenshots:
+`docs/screenshots/gazebo-onboard.jpg`, `gazebo-strip.jpg`,
+`gazebo-overview.jpg`, `gazebo-chase.jpg`, `gazebo-line-of-sight.jpg`.
+Left: far woods are dark ground with trees on their edges only. The GUI
+views' sky is plain grey.
 
 ## 26. Offline OpenStreetMap maps for the app (2026-11-20)
 
@@ -1424,69 +1479,72 @@ one server, not on the data.
 - **The data** is ODbL: anyone may copy it, convert it and ship it, with
   attribution ("© OpenStreetMap contributors"). OsmAnd does that: it
   builds its own OBF files from OSM extracts and serves them from its own
-  servers (free plan limited to a few maps, an installation id sent with
-  downloads); its format and servers are OsmAnd's (GPLv3 code), not meant
-  for other apps.
-- **Mapsforge**: prebuilt offline vector maps from OSM (ODbL) per country
-  and per region at download.mapsforge.org/maps/v5 (france.map 3.3 GB, or
-  per former region: rhone-alpes.map 343 MB, ile-de-france.map 201 MB,
-  corse.map 26 MB; "not suitable for mass downloads", a fast mirror at
-  ftp-stud.hs-esslingen.de), hillshading data at /maps/dem. The Android
-  library renders them offline (XML render themes, hillshading); LGPL v3
-  with §4(d) and §4(e) waived, so a BSD app can use it. Used by OruxMaps,
-  Locus, c:geo.
+  servers. Its free plan is limited to a few maps, and an installation id
+  is sent with downloads. Its format and servers are OsmAnd's (GPLv3
+  code), not meant for other apps.
+- **Mapsforge**: prebuilt offline vector maps from OSM (ODbL), per country
+  and per region, at download.mapsforge.org/maps/v5. For example
+  france.map is 3.3 GB. Per former region: rhone-alpes.map 343 MB,
+  ile-de-france.map 201 MB, corse.map 26 MB. The server is "not suitable
+  for mass downloads"; a fast mirror is at ftp-stud.hs-esslingen.de.
+  Hillshading data is at /maps/dem. The Android library renders the maps
+  offline (XML render themes, hillshading). It is LGPL v3 with §4(d) and
+  §4(e) waived, so a BSD app can use it. Used by OruxMaps, Locus, c:geo.
 - **Protomaps / PMTiles**: daily OSM vector basemap builds (planet about
-  120 GB, ODbL produced work); `pmtiles extract --bbox=... --maxzoom=...`
-  cuts a region into one file (Berlin about 84 MB). Hotlinking their builds
-  is discouraged: extract and host or copy the file. MapLibre Native
-  Android 11.7.0+ reads a local file (`pmtiles://file://<absolute path>`),
-  but it is a full GL map view with no offline packs for PMTiles.
+  120 GB, ODbL produced work). `pmtiles extract --bbox=... --maxzoom=...`
+  cuts a region into one file (Berlin about 84 MB). Hotlinking their
+  builds is discouraged: extract and host or copy the file. MapLibre
+  Native Android 11.7.0+ reads a local file
+  (`pmtiles://file://<absolute path>`). But it is a full GL map view with
+  no offline packs for PMTiles.
 - **Geofabrik** .osm.pbf extracts: raw data for building any of the above.
 
 Fit with the app: the moving map draws 256 px raster tiles into a rotating
 disc on a Canvas (twice in the headset). Mapsforge renders tiles to
-bitmaps from a local .map file, so it can be one more TileSource next to
-OSM, IGN photos and custom URLs: the user downloads a region once (or the
-app fetches it from the mirror on request, one file, not a scrape), then
+bitmaps from a local .map file. So it can be one more TileSource next to
+OSM, IGN photos and custom URLs. The user downloads a region once, or the
+app fetches it from the mirror on request (one file, not a scrape). Then
 the map works with no network at the flying field. MapLibre would mean a
 second map view (or snapshots) for the same disc: heavier for this use.
 IGN's photos (France) already allow prefetching (section 23).
 
-Recommendation: a Mapsforge TileSource (T4.x): pick a .map file (or
-download a region), render tiles on the tile threads, keep the disk cache;
-attribution on the map.
+Recommendation: a Mapsforge TileSource (T4.x). Pick a .map file (or
+download a region), render tiles on the tile threads, keep the disk
+cache, put the attribution on the map.
 
 ### Built (T6.8)
 
 - `MapsforgeTiles` (app): Mapsforge 0.25.0 (`mapsforge-map-android`,
-  `mapsforge-themes`, plus AndroidSVG; NOTICE updated) opens the picked
-  file in place through its document URI (`openFileDescriptor`, then
-  `MapFile(FileInputStream, 0, null)`), so a 343 MB file is not copied.
-  `DatabaseRenderer.executeJob` renders one 256 px tile with the built-in
-  default theme; the bitmap is copied and the renderer's released.
-- Drawn without labels and symbols, at scale 1: `AndroidGraphicFactory.
+  `mapsforge-themes`, plus AndroidSVG; NOTICE updated). It opens the
+  picked file in place through its document URI (`openFileDescriptor`,
+  then `MapFile(FileInputStream, 0, null)`), so a 343 MB file is not
+  copied. `DatabaseRenderer.executeJob` renders one 256 px tile with the
+  built-in default theme. The bitmap is copied and the renderer's
+  released.
+- Drawn without labels and symbols, at scale 1. `AndroidGraphicFactory.
   createInstance` sets the device scale to the screen density (2.6 on the
-  emulator), which drew POI icons and street names about 3 times too big
-  in 256 px tiles; and on a small disc that turns with the track, text
+  emulator). That drew POI icons and street names about 3 times too big
+  in 256 px tiles. And on a small disc that turns with the track, text
   can't be read anyway. Roads, water, woods, fields and buildings remain.
   The default theme has no style menu to switch POIs off selectively.
 - In `TileLayer`, a source with a `mapFile` renders on a single thread
-  (the renderer isn't thread-safe), memory cache only (no disk cache,
-  rendering is fast enough), no prefetch (nothing to download). Outside
-  the file's area a tile is simply empty. Max zoom 18.
-- Settings: "Map background" gains "offline map file" (after custom URL,
-  so the existing scenario's cycle still holds); "Offline map file"
-  opens Android's document picker (`ACTION_OPEN_DOCUMENT`, persistable
-  read permission) and selects it.
-- Measured on the emulator (`make map-test`, Lyon, rhone-alpes.map):
-  the first tile 316 ms (theme and file index loading), then 54 ms at zoom
-  15 and 26 ms at zoom 17.
-- Tests: a JVM unit test for the setting; `make map-test` (an
-  instrumented test: renders zooms 13, 15, 17 in Lyon from the real file,
-  checks Paris is outside it, pulls the PNGs to out/map-tiles); the
-  scenario `tests/scenarios/map-offline.yaml` (not in the default set, it
-  needs the 343 MB file on the emulator) shows the moving map near
-  Grenoble over the file. The androidTest build needed hamcrest-core
+  (the renderer isn't thread-safe). It uses the memory cache only: no
+  disk cache, since rendering is fast enough. No prefetch: there is
+  nothing to download. Outside the file's area a tile is simply empty.
+  Max zoom 18.
+- Settings: "Map background" gains "offline map file", after custom URL
+  so the existing scenario's cycle still holds. "Offline map file" opens
+  Android's document picker (`ACTION_OPEN_DOCUMENT`, persistable read
+  permission) and selects it.
+- Measured on the emulator (`make map-test`, Lyon, rhone-alpes.map): the
+  first tile 316 ms (theme and file index loading), then 54 ms at zoom 15
+  and 26 ms at zoom 17.
+- Tests: a JVM unit test for the setting. `make map-test` is an
+  instrumented test: it renders zooms 13, 15, 17 in Lyon from the real
+  file, checks Paris is outside it and pulls the PNGs to out/map-tiles.
+  The scenario `tests/scenarios/map-offline.yaml` shows the moving map
+  near Grenoble over the file. It is not in the default set: it needs the
+  343 MB file on the emulator. The androidTest build needed hamcrest-core
   excluded (duplicate classes with the SDK testing AAR's hamcrest 2.1).
 
 Sources: https://operations.osmfoundation.org/policies/tiles/ ,
@@ -1504,14 +1562,14 @@ offline (downloaded ahead), with terms that allow it in this app.
 
 Ruled out:
 - **Esri World Imagery**: offline use only through Esri content packages
-  with Esri software, otherwise an ArcGIS subscription; Gaia GPS had to
+  with Esri software, otherwise an ArcGIS subscription. Gaia GPS had to
   set its offline download limit to 0 tiles from 2025. Online it also
   wants an ArcGIS account. Still possible as the custom URL with your own
   key, online only.
 - **Google, Bing, Mapbox, MapTiler**: keys, and offline caching needs a
   paid licence or their own SDK.
 - **EOX Sentinel-2 cloudless 2017 to 2025**: CC BY-NC-SA 4.0
-  (non-commercial); the 2016 layer is CC BY 4.0, which is what we use.
+  (non-commercial). The 2016 layer is CC BY 4.0, which is what we use.
 
 Chosen: open national orthophotos where they exist, the Sentinel-2
 cloudless 2016 mosaic (10 m, global) elsewhere, picked per tile:
@@ -1527,29 +1585,31 @@ cloudless 2016 mosaic (10 m, global) elsewhere, picked per tile:
 
 How (app, `Imagery.kt`, `TileLayer`): `TileSource.SATELLITE` lists the
 providers, finest first. For a tile, the providers whose box contains the
-tile's centre are tried in order; one is taken when it gives a picture.
+tile's centre are tried in order. One is taken when it gives a picture.
 Outside its country a service answers 404 (IGN), 400 (swisstopo, USGS
-404) or a blank JPEG (PDOK one colour, PNOA almost: luminance spread 0 and
-9 out of 255 on 64 samples, against 60 to 150 for photos), so boxes can be
-rough: a 400/404 is kept as an empty file (not asked again), a blank tile
-is skipped, and the next provider is used. Beyond a provider's maximum
-zoom its deepest tile is cropped and enlarged on the phone (Sentinel-2
-from zoom 15, its 10 m pixels gain nothing from the server's upscaled
-16 to 18; USGS from 16). Each provider has its own cache folder. The
-attribution under the map is the one of the tile under the Disco. "Download
-the map around the last GPS position" works for it (each tile from its
-provider, up to 2000).
+404) or a blank JPEG. PDOK gives one colour, PNOA almost: luminance spread
+0 and 9 out of 255 on 64 samples, against 60 to 150 for photos. So boxes
+can be rough: a 400/404 is kept as an empty file (not asked again), a
+blank tile is skipped, and the next provider is used.
 
-Probed on 2026-11-20 (zoom 15 to 19 tiles in Lyon, Madrid, Amsterdam,
-Bern, Honolulu; border answers in Bern, Geneva, Barcelona, Brussels,
-Antwerp). swisstopo also serves pictures outside Switzerland (Lyon), but
+Beyond a provider's maximum zoom, its deepest tile is cropped and
+enlarged on the phone. For Sentinel-2 this starts at zoom 15: its 10 m
+pixels gain nothing from the server's upscaled 16 to 18. For USGS it
+starts at 16. Each provider has its own cache folder. The attribution
+under the map is the one of the tile under the Disco. "Download the map
+around the last GPS position" works for it: each tile from its provider,
+up to 2000.
+
+Probed on 2026-11-20: zoom 15 to 19 tiles in Lyon, Madrid, Amsterdam,
+Bern, Honolulu, and border answers in Bern, Geneva, Barcelona, Brussels,
+Antwerp. swisstopo also serves pictures outside Switzerland (Lyon), but
 its box keeps it to Switzerland, after IGN. basemap.at (Austria, CC BY
 4.0) timed out from here: left out for now. Other open national
 orthophotos could be added the same way (Belgium, German states, Austria,
 Denmark with a token, Japan GSI).
 
 Tests: JVM unit tests (provider order at Lyon, Bern, Madrid, Amsterdam,
-Honolulu, Sydney; blank detection); `tests/scenarios/map-satellite.yaml`
+Honolulu, Sydney; blank detection). `tests/scenarios/map-satellite.yaml`
 (real services, not in the default set) shows Grenoble, Honolulu and
 Sydney. Screenshot: `docs/screenshots/app-maps-offline-satellite.jpg`
 (offline file and IGN near Grenoble, USGS in Honolulu, Sentinel-2 in
@@ -1569,25 +1629,26 @@ https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer
 ## 28. FreeFlight vs our app: latency, CPU, memory (2026-11-20)
 
 Setup: the emulator in USB mode (`make emu-usb`, the fake SkyController 2
-through aoa-host), FreeFlight Pro 5.2.7 and our usb build installed side
-by side, each opened in turn from Android's chooser on the same fake
-Disco, hovering at 50 m. Note: FreeFlight runs through ARM translation on
-the x86_64 emulator (its native code is ARM only), our app natively: that
-inflates FreeFlight's CPU and code memory here, not on a real phone.
+through aoa-host). FreeFlight Pro 5.2.7 and our usb build are installed
+side by side. Each is opened in turn from Android's chooser on the same
+fake Disco, hovering at 50 m. Note: FreeFlight runs through ARM
+translation on the x86_64 emulator (its native code is ARM only), while
+our app runs natively. That inflates FreeFlight's CPU and code memory
+here, not on a real phone.
 
 How (`tests/e2e/src/latency.ts`, `make latency`):
-- the fake camera can draw the wall clock in each frame
-  (`video-clock.py`, `CLOCK_CODE=1`): 26 blocks, white and black
-  references then the milliseconds modulo 2^24 in 24 bits, stamped when
-  the frame leaves the test source; `clockcode.ts` finds the row by its
-  shape at any scale, orientation or crop and reads it back;
-- screenshots by the emulator's console (`adb emu screenrecord
-  screenshot`), timed in its container on the host clock like the
-  camera: 120 to 170 ms each, the grab first then PNG encoding, so the
+- The fake camera can draw the wall clock in each frame
+  (`video-clock.py`, `CLOCK_CODE=1`). The code is 26 blocks: white and
+  black references, then the milliseconds modulo 2^24 in 24 bits, stamped
+  when the frame leaves the test source. `clockcode.ts` finds the row by
+  its shape at any scale, orientation or crop and reads it back.
+- Screenshots by the emulator's console (`adb emu screenrecord
+  screenshot`), timed in its container on the host clock like the camera.
+  Each takes 120 to 170 ms, the grab first, then PNG encoding. So the
   latency is close to the lower bound ("capture started N ms after the
   frame left the camera"). Android's own `screencap` takes 260 to 330 ms
-  and runs on the device clock, which was 960 ms behind the host here
-  (measured by pings over a persistent adb shell, within 8 ms);
+  and runs on the device clock. That clock was 960 ms behind the host
+  here (measured by pings over a persistent adb shell, within 8 ms).
 - CPU from `top` over 10 s, memory from `dumpsys meminfo`, while
   streaming.
 
@@ -1598,26 +1659,26 @@ Video, glass to glass (camera source to screen, lower bound, median):
 | flight view / piloting view | 125 to 126 ms (38 frames, 81 to 294) | 127 to 130 ms (60 frames, 73 to 239) |
 | headset view / Cockpitglasses | about 105 ms (24 frames, small centred code: `CLOCK_BLOCK=12 CLOCK_Y=234`) | not readable: its horizon line crosses the code |
 
-The same within noise: the video path (x264 ultrafast, RTP, fake relay,
-emulator network, emulated USB, MediaCodec on the emulator's decoder,
-composition) sets it, and both apps use Parrot's pdraw with MediaCodec.
+The same within noise. The video path sets it: x264 ultrafast, RTP, fake
+relay, emulator network, emulated USB, MediaCodec on the emulator's
+decoder, composition. Both apps use Parrot's pdraw with MediaCodec.
 
-Telemetry (`tests/e2e/src/telemetry-latency.ts`: the fake's altitude
-changed at a known host time, screenshots back to back until the
-displayed value changes; static test pattern, `SPEED=0`): our app 208 to
-770 ms (median between 381 and 589), FreeFlight 209 to 834 ms (median
-between 615 and 788), 10 changes each. The fake puts the frame on the TCP
-link within 3 to 8 ms (tcpdump in a throwaway container) and aoa-host
-relays without buffering, so most of the half second is on the phone
-side for both (the video crosses the same link in about 125 ms); not
-split further (it would need timestamps inside GroundSdk). Our app is
-about 0.2 s faster.
+Telemetry (`tests/e2e/src/telemetry-latency.ts`): the fake's altitude is
+changed at a known host time, then screenshots are taken back to back
+until the displayed value changes (static test pattern, `SPEED=0`). Our
+app: 208 to 770 ms (median between 381 and 589). FreeFlight: 209 to
+834 ms (median between 615 and 788). 10 changes each. The fake puts the
+frame on the TCP link within 3 to 8 ms (tcpdump in a throwaway
+container), and aoa-host relays without buffering. So most of the half
+second is on the phone side for both (the video crosses the same link in
+about 125 ms). Not split further: it would need timestamps inside
+GroundSdk. Our app is about 0.2 s faster.
 
-Inputs: neither app relays the sticks: the SkyController 2 sends piloting
+Inputs: neither app relays the sticks. The SkyController 2 sends piloting
 to the Disco itself, so stick to aircraft latency is the same with any
-app or none; what the pilot sees of it is the video latency above.
+app or none. What the pilot sees of it is the video latency above.
 FreeFlight's own commands (return home, settings) suffer its
-acknowledgement lag (section 23); our app sends only the camera
+acknowledgement lag (section 23). Our app sends only the camera
 orientation (head tracking) and button grabs.
 
 CPU and memory while streaming:
@@ -1635,11 +1696,11 @@ CPU and memory while streaming:
 Found on the way: **a camera stream restart freezes the video for good,
 in both apps.** When the stream's timestamps go back (the camera
 pipeline restarted), pdraw logs "timestamp rollback from X to Y,
-incrementing" for every frame and nothing new is shown (still frozen 30 s
-later in both); a new session (reconnect) recovers. If the real Disco's
-encoder restarts in flight (resolution or mode change, a video pipeline
-restart), the picture would freeze: a frozen-video watchdog that restarts
-the stream is needed (T8.2).
+incrementing" for every frame and nothing new is shown. It was still
+frozen 30 s later in both. A new session (reconnect) recovers. If the
+real Disco's encoder restarts in flight (resolution or mode change, a
+video pipeline restart), the picture would freeze. A frozen-video
+watchdog that restarts the stream is needed (T8.2).
 
 Also: after `make sim`, `make sim-stop` now sends `sim internal` to the
 fake so its own flight model runs again (the bridge had switched it off,
@@ -1648,24 +1709,24 @@ which broke `app-map`).
 ## 29. What could go wrong with the real Disco (risk review, 2026-11-20)
 
 Facts first. The app sends no piloting, take-off, landing or return home
-command; its only commands are the camera orientation (head tracking) and
+command. Its only commands are the camera orientation (head tracking) and
 button grabs on the controller. The SkyController 2 flies the Disco
-without a phone, and the Disco's link loss return home depends on the
+without a phone. The Disco's link loss return home depends on the
 controller link, not the phone (Parrot's design, not yet checked by us).
 So a dead app or phone should leave a blind pilot, not an uncontrolled
 aircraft. Everything protocol related was verified only against our
-fakes, built from firmware 1.7.1 (Disco), 1.0.9 (controller) and
-FreeFlight.
+fakes. They were built from firmware 1.7.1 (Disco), 1.0.9 (controller)
+and FreeFlight.
 
 Risks, most serious first (likelihood times impact):
 
 1. **Video lost in the headset** (crash, freeze, decoder stall, cable,
    heat, a system dialog): a blind pilot. Evidence: the `app-unplug`
-   flake (video not back after a replug, 2 in about 25 runs); a camera
-   stream restart freezes the video for good (section 28); a frozen frame
-   is not detected. Mitigation: the frozen video watchdog (T8.2); a
-   procedure (loiter on the controller, headset off, line of sight); a
-   spotter; Do Not Disturb or airplane mode (offline map); our app as the
+   flake (video not back after a replug, 2 in about 25 runs). A camera
+   stream restart freezes the video for good (section 28). A frozen frame
+   is not detected. Mitigation: the frozen video watchdog (T8.2), a
+   procedure (loiter on the controller, headset off, line of sight), a
+   spotter, Do Not Disturb or airplane mode (offline map), our app as the
    controller's default app.
 2. **Crash on connection on Android 14 and later** (verified in the
    code): `ArsdkUsbMuxBackendController.requestRcPermission`
@@ -1678,26 +1739,26 @@ Risks, most serious first (likelihood times impact):
    controller, the AOA handshake with a real controller, unexpected values
    in the SDK's parsers (precedent: the AnafiMotors index crash, section
    22), GPU differences for the headset shader. Mitigation: the bench
-   with logcat recorded; harden the motor version parsing; a crash
+   with logcat recorded, harden the motor version parsing, a crash
    handler that restarts the flight view.
 4. **A button grab swallowing a flight action**: B, A and settings are
-   grabbed assuming the default mapping; a pilot's remapping would be
-   taken silently, and the release of grabs when the app dies is unknown.
+   grabbed assuming the default mapping. A pilot's remapping would be
+   taken silently. The release of grabs when the app dies is unknown.
    Mitigation: T8.3, and the bench check.
 5. **A misleading HUD**: tilt range and sign, alarm thresholds and
-   settings ranges are assumed; the fighter horizon adds the tilt; head
-   tracking drifts (no compass in the game rotation vector) and the camera
-   stays off centre when the headset view pauses. Mitigation: compare
-   with the picture and with FreeFlight on the bench; recentre on pause;
-   head tracking last.
+   settings ranges are assumed. The fighter horizon adds the tilt. Head
+   tracking drifts (no compass in the game rotation vector), and the
+   camera stays off centre when the headset view pauses. Mitigation:
+   compare with the picture and with FreeFlight on the bench, recentre on
+   pause, head tracking last.
 6. **Phone heat and battery in a headset**: decoding, two eyes, sensors,
-   map rendering; tiles on mobile data. Mitigation: a 30 minute soak; maps
-   downloaded ahead or offline, airplane mode.
+   map rendering, tiles on mobile data. Mitigation: a 30 minute soak,
+   maps downloaded ahead or offline, airplane mode.
 7. **Acknowledgement lag like FreeFlight's**: not seen with our app on the
    emulated link, and we send few acknowledged commands. Bench: watch for
    retries in logcat.
 8. **Wrong build or Disco settings**: the debug build has the TCP bridge
-   (install the usb build); the app sets none of the Disco's settings
+   (install the usb build). The app sets none of the Disco's settings
    (geofence, return home altitude and delay): check them in FreeFlight
    once.
 
@@ -1727,157 +1788,195 @@ First real flight checklist:
 
 ### A file cleaner damaged the tree (2026-11-20, about 12:40)
 
-Something outside this project's tools deleted, at 12:39 to 12:40, files
-that had an identical copy elsewhere under the project folder, the
-pattern of a duplicate file cleaner: our app's layout XML files (copies in
-app/build), most PNG screenshots (copies in out/ run folders),
-sim/bridge/tsconfig.json, the `HEAD` file of all 37 SDK git projects and
-of the repo manifest, the SDK's `.MODULE_NAME*`/licence marker files,
-COPYING, `.clang-format`, Python `__init__.py`, three git blobs shared
-between SDK projects (the empty blob among them), the patched HMD shaders
-(restored at first to their unpatched versions, which made the headset
-view black again: GL error 0x502 in glGetUniformLocation), out/sdk-aar,
-object files under sdk/out/olympe-linux (the fake no longer linked) and
-files in node_modules. Repaired: tracked files checked out again (main
-repository and every SDK project), each SDK `HEAD` rewritten from its
-reflog, the three blobs written back from copies in other projects
-(`git fsck` clean everywhere), the patch 0001 shaders re-applied (every
-patch checked with `git apply --check -R`), olympe-linux clobbered and
-rebuilt, SDK native libraries and AARs rebuilt, node_modules reinstalled.
-Whatever ran should be told to leave this folder alone: duplicates are
+Something outside this project's tools deleted files at 12:39 to 12:40.
+It deleted files that had an identical copy elsewhere under the project
+folder: the pattern of a duplicate file cleaner. Deleted:
+- our app's layout XML files (copies in app/build);
+- most PNG screenshots (copies in out/ run folders);
+- sim/bridge/tsconfig.json;
+- the `HEAD` file of all 37 SDK git projects and of the repo manifest;
+- the SDK's `.MODULE_NAME*`/licence marker files, COPYING,
+  `.clang-format`, Python `__init__.py`;
+- three git blobs shared between SDK projects (the empty blob among
+  them);
+- the patched HMD shaders. They were restored at first to their
+  unpatched versions, which made the headset view black again: GL error
+  0x502 in glGetUniformLocation;
+- out/sdk-aar;
+- object files under sdk/out/olympe-linux (the fake no longer linked);
+- files in node_modules.
+
+Repaired:
+- tracked files checked out again (main repository and every SDK
+  project);
+- each SDK `HEAD` rewritten from its reflog;
+- the three blobs written back from copies in other projects
+  (`git fsck` clean everywhere);
+- the patch 0001 shaders re-applied (every patch checked with
+  `git apply --check -R`);
+- olympe-linux clobbered and rebuilt;
+- SDK native libraries and AARs rebuilt;
+- node_modules reinstalled.
+
+Whatever ran should be told to leave this folder alone. Duplicates are
 normal in source trees and build outputs.
 
 ### T8.1 USB permission crash (done)
 
-Patch `0003-sdkcore-usb-permission-android-14`: the receiver registered
-with RECEIVER_NOT_EXPORTED on API 33+, the PendingIntent explicit (our
-package) and FLAG_MUTABLE on API 31+ (UsbManager adds the result to it).
-Reproduced and fixed on the emulator: opened from the launcher with the
-controller plugged in and no permission, the app crashed
-(SecurityException); now Android asks "Allow Disco FPV to access ...?"
+Patch `0003-sdkcore-usb-permission-android-14` changes two things:
+- the receiver is registered with RECEIVER_NOT_EXPORTED on API 33+;
+- the PendingIntent is explicit (our package) and FLAG_MUTABLE on API
+  31+ (UsbManager adds the result to it).
+
+Reproduced and fixed on the emulator. Before: opened from the launcher
+with the controller plugged in and no permission, the app crashed
+(SecurityException). Now Android asks "Allow Disco FPV to access ...?"
 and the app connects. Scenario `usb-permission.yaml` (USB mode, run by
-`make check-usb`): reinstalls the app (a USB permission lasts until the
-app is removed; `make app-usb-install` leaves a copy on the device),
-replugs the controller, dismisses the "Open with" prompt, opens the app.
+`make check-usb`):
+- reinstalls the app (a USB permission lasts until the app is removed;
+  `make app-usb-install` leaves a copy on the device);
+- replugs the controller;
+- dismisses the "Open with" prompt;
+- opens the app.
 
 ### T8.2 Frozen video watchdog (done; one case not recovered)
 
-- GroundSdk's views keep their last frame when frames stop, and pdraw's
+- GroundSdk's views keep their last frame when frames stop. pdraw's
   renderer signals "render ready" on its own timer (GLES2 renderer,
-  GLES2_RENDERER_DEFAULT_DELAY_MS) even without a new frame: about 28 a
-  second through a freeze, so frame-ready callbacks can't tell. Patch
-  `0004-stream-frame-count`: the native renderer counts distinct frames
-  rendered (the play timestamp changes, seen in the overlay callback,
-  which runs on every render), returned with the content zone (a fifth
-  element, no new JNI call) and exposed as `getFrameCount()` on
-  GsdkStreamView and GsdkHmdView.
-- `VideoWatchdog` (app, unit-tested), polled every 250 ms: fewer than 3
-  frames in 1 s is a frozen or slow picture (warnings VIDEO FROZEN, VIDEO
-  SLOW with some frames, NO VIDEO before the first); no new frame at all
-  for 3 s restarts the stream, at most every 4 s (VIDEO LOST, RESTARTING
-  until frames flow). A new stream gets 4 s for its first frames before
-  NO VIDEO, and 10 s before a restart. Only total silence restarts: a
-  restart blanks the picture, worse than slow, and the emulator (a busy
-  phone too) renders slowly at times; the first versions restarted on a
-  low frame rate and blanked the headset view during the lens tests.
-- Restart = release the stream and the view's sink, open it again (as a
-  new screen does); a stop and play of the same stream was not enough.
-- Scenario `app-video-frozen.yaml`: the fake stops forwarding video (`fail
-  video`): the warning shows; video back: it goes, the picture moves.
-- Not recovered: a camera stream restart (the timestamps go back, section
-  28). Each new pdraw session gets frames stamped 0 ("duplicate timestamp
-  (0)") and stalls again within half a second; only a new connection (app
-  restarted) recovers, in our app and in FreeFlight. The warning shows;
-  the pilot knows the video is gone. To look at if a real Disco ever does
-  it (an encoder restart): the state kept per connection below pdraw.
+  GLES2_RENDERER_DEFAULT_DELAY_MS), even without a new frame: about 28 a
+  second through a freeze. So frame-ready callbacks can't tell a freeze.
+  Patch `0004-stream-frame-count`: the native renderer counts distinct
+  frames rendered. A frame is new when the play timestamp changes, seen
+  in the overlay callback, which runs on every render. The count is
+  returned with the content zone (a fifth element, no new JNI call) and
+  exposed as `getFrameCount()` on GsdkStreamView and GsdkHmdView.
+- `VideoWatchdog` (app, unit-tested) is polled every 250 ms:
+  - fewer than 3 frames in 1 s is a frozen or slow picture. Warnings:
+    VIDEO FROZEN, VIDEO SLOW with some frames, NO VIDEO before the
+    first;
+  - no new frame at all for 3 s restarts the stream, at most every 4 s
+    (VIDEO LOST, RESTARTING until frames flow);
+  - a new stream gets 4 s for its first frames before NO VIDEO, and 10 s
+    before a restart.
+
+  Only total silence restarts. A restart blanks the picture, which is
+  worse than slow. The emulator (a busy phone too) renders slowly at
+  times. The first versions restarted on a low frame rate and blanked
+  the headset view during the lens tests.
+- Restart = release the stream and the view's sink, then open it again
+  (as a new screen does). A stop and play of the same stream was not
+  enough.
+- Scenario `app-video-frozen.yaml`: the fake stops forwarding video
+  (`fail video`) and the warning shows. With the video back, the warning
+  goes and the picture moves.
+- Not recovered: a camera stream restart (the timestamps go back,
+  section 28). Each new pdraw session gets frames stamped 0 ("duplicate
+  timestamp (0)") and stalls again within half a second. Only a new
+  connection (app restarted) recovers, in our app and in FreeFlight. The
+  warning shows, so the pilot knows the video is gone. To look at if a
+  real Disco ever does it (an encoder restart): the state kept per
+  connection below pdraw.
 
 Found by the watchdog (T8.9): in the headset view, the decoder stalls
-("no buffer available"; the goldfish codec's 4 output buffers all held)
-and new sessions don't recover while the headset view is up;
-`app-lens.yaml` failed at its stereo check (it used to pass on the frozen
-frame). Cause: the headset view's GL thread blocked in eglSwapBuffers
-(three thread dumps seconds apart: always there, the main thread idle),
-so nothing renders and the renderer never gives frames back. Triggered by
-UI dumps (uiautomator, the e2e runner's way to find buttons): 40 dumps in
-a row reproduce it, quick taps without dumps don't; the lens scenario did
-about 100 (one per repeated tap). An emulator (software GL) effect as
-far as seen; a real phone only meets it with an accessibility service
-walking the views, to check on the bench. Done: the runner dumps once for
-repeated taps (`tapId(id, times)`), and `app-lens.yaml` passes again (twice
-in a row, a fresh emulator); in the app, after three stream restarts
-without a frame the screen recreates itself (a new GL surface and thread),
-at most every 30 s. Forcing window redraws did not unblock it.
-`app-unplug.yaml` still fails about once in six (a nearly black picture
-after the replug), likely the same stall.
+("no buffer available": the goldfish codec's 4 output buffers are all
+held). New sessions don't recover while the headset view is up.
+`app-lens.yaml` failed at its stereo check (it used to pass on the
+frozen frame).
+
+Cause: the headset view's GL thread blocked in eglSwapBuffers. Three
+thread dumps seconds apart always showed it there, with the main thread
+idle. So nothing renders and the renderer never gives frames back.
+
+Trigger: UI dumps (uiautomator, the e2e runner's way to find buttons).
+40 dumps in a row reproduce it; quick taps without dumps don't. The lens
+scenario did about 100 (one per repeated tap). As far as seen, it is an
+emulator (software GL) effect. A real phone only meets it with an
+accessibility service walking the views: to check on the bench.
+
+Done:
+- the runner dumps once for repeated taps (`tapId(id, times)`), and
+  `app-lens.yaml` passes again (twice in a row, a fresh emulator);
+- in the app, after three stream restarts without a frame, the screen
+  recreates itself (a new GL surface and thread), at most every 30 s.
+
+Forcing window redraws did not unblock it. `app-unplug.yaml` still fails
+about once in six (a nearly black picture after the replug), likely the
+same stall.
 
 ### T8.3 Safe button grabs (done)
 
 `ButtonSafety` (unit-tested): a button the controller's mapping uses for
-a Disco action (any action but APP_ACTION_*, alone or in a combination)
-is never grabbed; the HUD says so ("B: RETURN HOME, NOT TAKEN"). The
-mapping is read from SkyController2Gamepad.getMapping(DISCO); nothing is
-grabbed until it is known; checked again on every gamepad update. With
-the default mapping the app takes SETTINGS, B (map) and A (recentre):
-`app-hud-modes.yaml` now clears the settings first and expects 0x19 (it
+a Disco action is never grabbed. A Disco action is any action but
+APP_ACTION_*, alone or in a combination. The HUD says so ("B: RETURN
+HOME, NOT TAKEN"). The mapping is read from
+SkyController2Gamepad.getMapping(DISCO). Nothing is grabbed until it is
+known, and it is checked again on every gamepad update. With the default
+mapping the app takes SETTINGS, B (map) and A (recentre).
+`app-hud-modes.yaml` now clears the settings first and expects 0x19. It
 passed before only because an earlier scenario had left the recentre
-button set to none).
+button set to none.
 
 ### T8.4 Telemetry delay (improved)
 
-- On the device clock (an altitude change sent from inside the emulator
-  to the fake, `nc 10.0.2.2 4322`), GroundSdk's callback comes 11 to 94
-  ms after the send. The device clock is not usable against the host's
+- On the device clock, GroundSdk's callback comes 11 to 94 ms after the
+  send (an altitude change sent from inside the emulator to the fake,
+  `nc 10.0.2.2 4322`). The device clock is not usable against the host's
   over minutes: its offset moved from -960 to -553 ms and jumps by about
   half a second between samples.
-- The rest was drawing: every telemetry message re-rendered the whole
+- The rest was drawing. Every telemetry message re-rendered the whole
   HUD, and the emulator's UI frames are slow (median 26 ms, 90th
   percentile 117 ms, 99th 300 ms, software GL at 2400x1080). Renders are
-  now coalesced to one per display frame (`Hud.submit`, Choreographer):
-  telemetry to screen went from a median between 381 and 589 ms to
-  between 155 and 266 ms (`telemetry-latency.ts`, 10 changes), close to
-  the video's 125 ms on the same rig.
-- Found with the crash tests: the bridge sent `flying_state` every 100 ms
-  and the fake resent the GPS fix with every position; both are
-  acknowledged commands, one in flight at a time per buffer, so over the
-  emulated USB link they queued faster than they were acknowledged and
+  now coalesced to one per display frame (`Hud.submit`, Choreographer).
+  Telemetry to screen went from a median between 381 and 589 ms to
+  between 155 and 266 ms (`telemetry-latency.ts`, 10 changes). That is
+  close to the video's 125 ms on the same rig.
+- Found with the crash tests: the bridge sent `flying_state` every 100
+  ms, and the fake resent the GPS fix with every position. Both are
+  acknowledged commands, one in flight at a time per buffer. Over the
+  emulated USB link they queued faster than they were acknowledged, and
   the app showed states seconds late (still FLYING long after landing).
-  Now sent on change (and every 5 s), like the Disco; satellites,
-  battery and return home too.
+  Now they are sent on change (and every 5 s), like the Disco. The same
+  for satellites, battery and return home.
 
 ### T8.5 Headset (partly)
 
-Head tracking stopping (headset view left or paused) now sends the camera
-back to centre. The 30 minute soak and head tracking off for the first
-flights are for the bench.
+Head tracking stopping (headset view left or paused) now sends the
+camera back to centre. The 30 minute soak and head tracking off for the
+first flights are for the bench.
 
 ### Crashes in the simulator
 
 The bridge watches for crashes once the plane has been above 10 m since
-armed, outside a landing it commanded (`detectCrash`, unit-tested):
-- an impact: near the ground (3 m), the speed falls by 6 m/s within 0.6 s
-  to a near stop (nose in), or the plane was sinking at 2.5 m/s or more
-  and its descent stops at once;
-- slid to a stop: below 1.5 m/s for 1.5 s on the ground, still flying
-  (FBWB's full down stick only sinks about 1.2 m/s: flown gently into the
-  ground, it slides on).
-What a Disco does, as fake commands: its motor stops (`fail cut_out on`,
-the MOTOR CUT OUT alarm), SITL is disarmed (flying state LANDED); an
-impact at 12 m/s or more also throws the battery out (`drone_link lost`):
-LINK LOST, video cleared. Cleared when SITL is armed again after the
-disarm; `make sim-stop` resets the fake. Options `--crash-drop`,
+armed, outside a landing it commanded (`detectCrash`, unit-tested). Two
+cases:
+- an impact, near the ground (3 m): the speed falls by 6 m/s within
+  0.6 s to a near stop (nose in), or the plane was sinking at 2.5 m/s or
+  more and its descent stops at once;
+- slid to a stop: below 1.5 m/s for 1.5 s on the ground, still flying.
+  FBWB's full down stick only sinks about 1.2 m/s, so when flown gently
+  into the ground, the plane slides on.
+
+What a Disco does, as fake commands:
+- its motor stops (`fail cut_out on`, the MOTOR CUT OUT alarm);
+- SITL is disarmed (flying state LANDED);
+- an impact at 12 m/s or more also throws the battery out
+  (`drone_link lost`): LINK LOST, video cleared.
+
+This is cleared when SITL is armed again after the disarm.
+`make sim-stop` resets the fake. Options `--crash-drop`,
 `--crash-link-lost`, `--no-crash`.
 
-`make sim-crash` (test tool, `src/crash.ts`): on SITL's second MAVLink
-port (5762), ArduPlane's MANUAL mode with full down elevator and full
-throttle: a nose-in crash.
+`make sim-crash` (test tool, `src/crash.ts`) uses SITL's second MAVLink
+port (5762). It sets ArduPlane's MANUAL mode with full down elevator and
+full throttle: a nose-in crash.
 
 Checked in Gazebo with the app (USB mode):
-- full down stick from circling (FBWB): slid to a stop at 1.8 m/s; within
-  2 s the app shows LANDED and MOTOR CUT OUT;
-- `make sim-crash`: impact at 14.5 m/s: LINK LOST, no stale values, the
-  video cleared, and now the last GPS position with its age (the HUD only
-  showed it with the link up before: hidden exactly when it matters,
-  after a crash; its age now counts on with no telemetry).
+- full down stick from circling (FBWB): slid to a stop at 1.8 m/s.
+  Within 2 s the app shows LANDED and MOTOR CUT OUT;
+- `make sim-crash`: impact at 14.5 m/s. LINK LOST, no stale values, the
+  video cleared, and now the last GPS position with its age. Before, the
+  HUD only showed it with the link up: hidden exactly when it matters,
+  after a crash. Its age now counts on with no telemetry.
 
 ## 31. A traditional RC transmitter on the Disco (research, 2026-11-20)
 
@@ -1885,87 +1984,104 @@ What the Disco supports (firmware 1.7.1, static analysis, the PLF
 downloaded again: SHA-256 starting f52f226d04c986b6):
 - Radio drivers `usr/lib/radio-drivers/libradio-sbus.so` (Futaba S.BUS,
   on `/dev/uart-sbus`) and `libradio-sumd.so` (Graupner HoTT SUMD, on
-  `/dev/uart-sumd`, with a failsafe mode), loaded by `libradio.so`; the
+  `/dev/uart-sumd`, with a failsafe mode), loaded by `libradio.so`. The
   board init (`etc/boxinit.standalone.chuck.rc` and `.evinrudeboard.rc`)
   links `/dev/ttyPA2` to uart-sbus and `/dev/ttyPA3` to uart-sumd. The
   firmware's manifest lists Parrot's `libradio-sbus` and `libradio-sumd`
   projects. ArduPilot's C.H.U.C.K. page documents a 3-pin R/C input on
-  the C.H.U.C.K.'s left side (S.BUS, DSM, SUMD, ST24 under ArduPilot; the
-  Parrot firmware: S.BUS and SUMD).
-- `dragon-prog` handles the ARSDK `Rc` feature (`rc.xml`): receiver
-  state (connected, protocol, enabled), `enable_receiver` (refused unless
-  landed: "Could not set RC receiver state: drone is not landed"),
-  channel monitoring (`monitor_channels`, `channel_value` per channel:
-  action and value), calibration (`start_calibration` neutral or min/max
-  per action and channel type, `abort`, `reset`, `calibration_state` with
-  required and calibrated actions), `invert_channel`, and the supported
-  actions (`channel_action_item`: roll, pitch, yaw, gaz, take-off/land,
-  emergency, return home, piloting mode, take control; channel types:
-  signed or unsigned axis, monostable, bistable, tristate or rotary
-  button).
-- GroundSdk: no peripheral uses it; the generated `ArsdkFeatureRc` exists
-  in sdkcore. FreeFlight 5.2.7 sends `Rc.*` (its RC receiver screens).
+  the C.H.U.C.K.'s left side. It takes S.BUS, DSM, SUMD and ST24 under
+  ArduPilot; the Parrot firmware takes S.BUS and SUMD.
+- `dragon-prog` handles the ARSDK `Rc` feature (`rc.xml`):
+  - receiver state (connected, protocol, enabled);
+  - `enable_receiver`, refused unless landed ("Could not set RC receiver
+    state: drone is not landed");
+  - channel monitoring (`monitor_channels`, `channel_value` per channel:
+    action and value);
+  - calibration (`start_calibration` neutral or min/max per action and
+    channel type, `abort`, `reset`, `calibration_state` with required
+    and calibrated actions);
+  - `invert_channel`;
+  - the supported actions (`channel_action_item`): roll, pitch, yaw,
+    gaz, take-off/land, emergency, return home, piloting mode, take
+    control. Channel types: signed or unsigned axis, monostable,
+    bistable, tristate or rotary button.
+- GroundSdk: no peripheral uses it, but the generated `ArsdkFeatureRc`
+  exists in sdkcore. FreeFlight 5.2.7 sends `Rc.*` (its RC receiver
+  screens).
 
 Practical points (to check on the bench):
 - Receivers with S.BUS output exist for most systems (FrSky, Futaba,
   RadioMaster/ELRS, TBS Crossfire). A 2.4 GHz radio next to the Disco's
-  2.4 GHz Wi-Fi to the SkyController can hurt both (ArduPilot's Disco page
-  warns about receiver telemetry interfering with the Wi-Fi): an 868/915
-  MHz link (ELRS 900, Crossfire), or the Disco's Wi-Fi on 5 GHz.
+  2.4 GHz Wi-Fi to the SkyController can hurt both. ArduPilot's Disco
+  page warns about receiver telemetry interfering with the Wi-Fi.
+  Options: an 868/915 MHz link (ELRS 900, Crossfire), or the Disco's
+  Wi-Fi on 5 GHz.
 - The video and telemetry still need the SkyController 2 (long range
-  Wi-Fi) or the phone's own Wi-Fi to the Disco (short range); the app
+  Wi-Fi) or the phone's own Wi-Fi to the Disco (short range). The app
   stays the screen.
 - Failsafe: the receiver should send no pulses on signal loss (not hold
   or preset values), so the Disco sees the radio lost.
-- The "take control" action suggests a switch giving the RC priority over
-  the SkyController; who wins with both, and what the SkyController's
-  sticks do then, is for the bench.
+- The "take control" action suggests a switch that gives the RC priority
+  over the SkyController. Who wins with both, and what the
+  SkyController's sticks do then, is for the bench.
 
 Plan: T8.8.
 
 ### Built (2026-11-20)
 
 - **Fake** (`fake-sc2/src/rc.c`): the Disco's receiver as the flight
-  program would present it, from rc.xml and dragon-prog's strings, to
-  check against a real Disco: receiver state and protocol; channel values
-  while monitored; neutral calibration (1 s), then min/max per action
-  (the channel moved fully: a centred axis both ways, a throttle across
-  its travel, a switch by 60 %); inversion; supported actions per channel
-  type; required actions roll, pitch, gaz, take control (an assumption);
-  enabling refused in flight or before calibration. Control socket: `rc
-  connect sbus|sumd`, `rc disconnect`, `rc reset`, `rc ch <n> <value>`,
-  `rc sticks ...`; `disco` reports `rc=...,piloting=0|1`. When enabled
-  with its take-control switch on, the radio's sticks fly the fake's own
-  flight model instead of the controller's. Protocol test
-  `tests/fake/disco-rc.probe`.
-- Channel values are acknowledged events (rc.xml sets no buffer): sending
-  all 16 five times a second, the first version queued acknowledgements
-  faster than the emulated USB link returned them (the app saw the radio
-  still on after turning it off). Now the whole list when monitoring
-  starts and every 5 s, and each channel as it moves. The real Disco's
-  rate is unknown: watch for it on the bench.
+  program would present it. It is built from rc.xml and dragon-prog's
+  strings, to check against a real Disco. It has:
+  - receiver state and protocol;
+  - channel values while monitored;
+  - neutral calibration (1 s), then min/max per action. The channel must
+    move fully: a centred axis both ways, a throttle across its travel,
+    a switch by 60 %;
+  - inversion;
+  - supported actions per channel type;
+  - required actions roll, pitch, gaz, take control (an assumption);
+  - enabling refused in flight or before calibration.
+
+  Control socket: `rc connect sbus|sumd`, `rc disconnect`, `rc reset`,
+  `rc ch <n> <value>`, `rc sticks ...`. `disco` reports
+  `rc=...,piloting=0|1`. When enabled with its take-control switch on,
+  the radio's sticks fly the fake's own flight model instead of the
+  controller's. Protocol test `tests/fake/disco-rc.probe`.
+- Channel values are acknowledged events (rc.xml sets no buffer). The
+  first version sent all 16 five times a second. It queued
+  acknowledgements faster than the emulated USB link returned them, and
+  the app saw the radio still on after turning it off. Now the fake
+  sends the whole list when monitoring starts and every 5 s, and each
+  channel as it moves. The real Disco's rate is unknown: watch for it on
+  the bench.
 - **SDK** patch `0005-rc-receiver-peripheral`: `RcReceiver` (GroundSdk
-  peripheral), its core and the Disco's controller (`DiscoRcReceiver`,
-  registered in BebopFamilyDroneController, published for the Disco
-  only). Channels are updated in place: the same values again change
-  nothing, so the screen stays idle. `scripts/sdk-sync.sh` now also
-  removes the files patches create before applying them again.
-- **App**: main screen > RC transmitter (`RcActivity`, logic in `RcSetup`,
-  unit-tested): the receiver's state; the calibration steps in order
-  (neutral with the throttle down; roll, pitch, throttle as an unsigned
-  axis since a plane radio's throttle rests at one end, the take-control
-  switch; then return home and take-off/land, optional); the channels as
-  bars; inversion of each calibrated action; the radio on or off (on only
-  once calibrated, the Disco refusing it in flight). Scenario
-  `tests/scenarios/app-rc.yaml`: the whole setup, then the radio flying
-  the fake only with its take-control switch on.
-- HUD: RADIO ON while the radio is enabled (its take-control switch
-  decides who flies: the switch's position isn't known without channel
-  monitoring, which stays on the setup screen), RADIO LOST first of all
-  when its receiver is gone (the Disco's own failsafe then applies).
+  peripheral), its core and the Disco's controller (`DiscoRcReceiver`).
+  The controller is registered in BebopFamilyDroneController and
+  published for the Disco only. Channels are updated in place: the same
+  values again change nothing, so the screen stays idle.
+  `scripts/sdk-sync.sh` now also removes the files patches create before
+  applying them again.
+- **App**: main screen > RC transmitter (`RcActivity`, logic in
+  `RcSetup`, unit-tested). It shows:
+  - the receiver's state;
+  - the calibration steps in order: neutral with the throttle down;
+    roll, pitch, throttle as an unsigned axis (a plane radio's throttle
+    rests at one end), the take-control switch; then return home and
+    take-off/land, optional;
+  - the channels as bars;
+  - inversion of each calibrated action;
+  - the radio on or off (on only once calibrated, the Disco refusing it
+    in flight).
+
+  Scenario `tests/scenarios/app-rc.yaml`: the whole setup, then the
+  radio flying the fake only with its take-control switch on.
+- HUD: RADIO ON while the radio is enabled. Its take-control switch
+  decides who flies. The switch's position isn't known without channel
+  monitoring, which stays on the setup screen. RADIO LOST shows first of
+  all when its receiver is gone (the Disco's own failsafe then applies).
 - Still to do: the bench (wiring, failsafe, frequencies, range, which of
-  the radio and the SkyController wins), and FreeFlight's RC screens
-  compared.
+  the radio and the SkyController wins), and a comparison with
+  FreeFlight's RC screens.
 
 Sources: https://ardupilot.org/plane/docs/airframe-disco.html ,
 https://ardupilot.org/copter/docs/common-CHUCK-overview.html ,
@@ -1975,188 +2091,206 @@ https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf
 ## 32. Release, and the app on a physical phone (2026-11-20)
 
 - Release signing (T7.3): `make release-key` creates, once, a PKCS12 key
-  (RSA 4096, alias discofpv, 10000 days) and its properties in
-  `~/.config/disco-fpv-release` (mode 700/600, outside the repository; to
-  back up: every update must be signed with it). `make release` builds
+  (RSA 4096, alias discofpv, 10000 days) and its properties. They go in
+  `~/.config/disco-fpv-release` (mode 700/600, outside the repository).
+  Back it up: every update must be signed with it. `make release` builds
   `out/disco-fpv-<version>.apk` (release build type: no debug bridge,
   HTTPS only) with `-PreleaseSigning`, and checks it with apksigner (v2
   scheme). Parrot's EULA 2.1 and 2.2 allow distributing the app for use
   with Parrot drones, with the Parrot notice (section 16).
-- Checked on the emulator in USB mode: the release APK connects, shows
-  live video and the HUD in the flight and headset views, and passes
-  `app-rc.yaml` and `app-video-frozen.yaml` (the other scenarios start
-  with `run-as`, which a release build refuses).
-- A physical phone by USB: `aoa-host` now also builds for the PC (`make
-  aoa-host-linux`, static): `--phone <vid:pid>` names the phone (no other
-  USB device is touched), the handshake puts it in accessory mode, it
-  re-enumerates by itself, and the accessory is relayed to fake-sc2; a
-  phone already in accessory mode is reused. Not tried with a real phone.
+- Checked on the emulator in USB mode: the release APK connects and
+  shows live video and the HUD in the flight and headset views. It
+  passes `app-rc.yaml` and `app-video-frozen.yaml`. The other scenarios
+  start with `run-as`, which a release build refuses.
+- A physical phone by USB: `aoa-host` now also builds for the PC
+  (`make aoa-host-linux`, static). `--phone <vid:pid>` names the phone
+  (no other USB device is touched). The handshake puts it in accessory
+  mode and it re-enumerates by itself. The accessory is relayed to
+  fake-sc2. A phone already in accessory mode is reused. Not tried with
+  a real phone.
 - A physical phone over Wi-Fi: the debug bridge's address and port are
-  now build parameters (`make app DEBUG_BRIDGE=<PC address>`, resValue in
-  the debug build type; the emulator's 10.0.2.2 by default); fake-sc2's
-  mux listens on all interfaces (port 4321) and carries the video.
+  now build parameters (`make app DEBUG_BRIDGE=<PC address>`, resValue
+  in the debug build type). The default is the emulator's 10.0.2.2.
+  fake-sc2's mux listens on all interfaces (port 4321) and carries the
+  video.
 - `docs/QUICKSTART.md`: the parts and the recipes.
 
 ## 33. Logo and app design (2026-11-20)
 
 - Logo: the Disco's flying wing seen from behind, over an orange HUD
-  horizon, on a night sky gradient, with a cyan dot for the camera.
-  Master in `docs/logo/icon.svg` (108 units, the adaptive icon's grid:
-  the wing stays inside the 66 unit safe zone); the app has it as an
+  horizon, on a night sky gradient, with a cyan dot for the camera. The
+  master is `docs/logo/icon.svg` (108 units, the adaptive icon's grid:
+  the wing stays inside the 66 unit safe zone). The app has it as an
   adaptive icon (vector background, foreground, monochrome layer for
   themed icons) plus PNGs for older launchers.
 - Palette from the icon (`res/values/colors.xml`): sky #1B4566 to
   #081723, accent orange #FF8C1A for actions and section headings, cyan
-  #36D1FF for values; status dots green (connected), amber (connecting),
-  grey (none).
-- `AppTheme` (`themes.xml`) for the main, settings and RC screens; the
-  flight and headset views keep their full-screen themes. Styles: Title,
-  Subtitle, Section, Card, Button.Primary (the flight view), Button.Secondary
-  (outlined), SettingRow, SettingNote. RcActivity builds its views in code
-  with the same styles (the 4 argument View constructors).
-- The main screen: header with the icon, the controller and the Disco in
-  cards with a status dot, a hint line for what to do next, the flight view
-  as the main action. Settings grouped under Controller buttons, Headset,
-  Map, Last position. Every text the scenarios look for is unchanged; the
-  settings screen is now longer than a phone screen, so the e2e runner's
-  `tap_text` scrolls down to find a row (only after 3 s, once the screen
-  has settled) and `app-map.yaml` looks for the last fix with `scroll`.
+  #36D1FF for values. Status dots: green (connected), amber
+  (connecting), grey (none).
+- `AppTheme` (`themes.xml`) is used for the main, settings and RC
+  screens. The flight and headset views keep their full-screen themes.
+  Styles: Title, Subtitle, Section, Card, Button.Primary (the flight
+  view), Button.Secondary (outlined), SettingRow, SettingNote.
+  RcActivity builds its views in code with the same styles (the 4
+  argument View constructors).
+- The main screen: a header with the icon, the controller and the Disco
+  in cards with a status dot, a hint line for what to do next, and the
+  flight view as the main action. Settings are grouped under Controller
+  buttons, Headset, Map, Last position. Every text the scenarios look
+  for is unchanged. The settings screen is now longer than a phone
+  screen. So the e2e runner's `tap_text` scrolls down to find a row
+  (only after 3 s, once the screen has settled), and `app-map.yaml`
+  looks for the last fix with `scroll`.
 
 ## 34. The map screen: background, preview, download around a point (2026-11-20)
 
 - The map settings were the most complex part of the settings screen
-  (background, custom URL, offline file, downloads): they now have their
-  own screen, `MapActivity`, opened from the "Map: <background>" row of
-  the settings. The controller's map buttons stay in the settings.
-- Background: chosen from a list (no more cycling through all of them);
-  only the row it needs is shown (custom URL or offline file), asked for
-  straight away when empty, with a note on what each source is and
-  whether its terms allow downloading ahead (OpenStreetMap does not).
+  (background, custom URL, offline file, downloads). They now have
+  their own screen, `MapActivity`, opened from the "Map: <background>"
+  row of the settings. The controller's map buttons stay in the
+  settings.
+- Background: chosen from a list (no more cycling through all of them).
+  Only the row it needs is shown (custom URL or offline file), and it is
+  asked for straight away when empty. A note says what each source is
+  and whether its terms allow downloading ahead (OpenStreetMap does
+  not).
 - Preview (`MapPreviewView`): the chosen background's tiles through the
   same `TileLayer` as the moving map (memory, disk cache, network or the
-  offline file), north up, dragged with a finger, zoom buttons (3 to the
-  source's maximum, 14 by default), tiles drawn at density/2 so they stay
-  readable, with the 1.5 km download circle, its centre, the attribution
-  and the zoom level. Centre and zoom are kept (`map_screen` preferences).
+  offline file). It is north up, dragged with a finger, with zoom
+  buttons (3 to the source's maximum, 14 by default). Tiles are drawn at
+  density/2 so they stay readable. It shows the 1.5 km download circle,
+  its centre, the attribution and the zoom level. Centre and zoom are
+  kept (`map_screen` preferences).
 - The preview's centre, from three places:
   - the Disco's last GPS position (the default once there is one);
-  - this phone's position: at the field before the Disco is on. Location
-    permission asked only then (`ACCESS_FINE_LOCATION`, coarse also
-    accepted: 1.5 km covers its error); a fix under 2 min old is reused,
-    else one is asked from GPS (or network), 30 s at most;
-  - coordinates typed or pasted (`Coordinates.kt`, unit tested): decimal
-    with a dot or a decimal comma, hemisphere letters before or after,
-    degrees minutes seconds or decimal minutes, `geo:` URIs, Google Maps
-    (`@lat,lon`, `?q=`) and OpenStreetMap (`mlat/mlon`, `#map=z/lat/lon`)
-    links. A typo keeps the dialog open; the last coordinates are offered
-    again.
+  - this phone's position, at the field before the Disco is on. The
+    location permission is asked only then (`ACCESS_FINE_LOCATION`;
+    coarse is also accepted, since 1.5 km covers its error). A fix under
+    2 min old is reused, else one is asked from GPS (or network), 30 s
+    at most;
+  - coordinates typed or pasted (`Coordinates.kt`, unit tested).
+    Accepted: decimal with a dot or a decimal comma, hemisphere letters
+    before or after, degrees minutes seconds or decimal minutes, `geo:`
+    URIs, Google Maps (`@lat,lon`, `?q=`) and OpenStreetMap
+    (`mlat/mlon`, `#map=z/lat/lon`) links. A typo keeps the dialog
+    open. The last coordinates are offered again.
   - or dragged anywhere.
-- "Download this area": the tiles of the circle (zoom 12 to the source's
-  maximum, at most 2000; only for sources whose terms allow it, section
-  26); the status line names the point, one download at a time.
+- "Download this area": the tiles of the circle, zoom 12 to the
+  source's maximum, at most 2000. Only for sources whose terms allow it
+  (section 26). The status line names the point. One download at a
+  time.
 - Tests: `app-map-tiles.yaml` goes through the screen (background list,
   custom URL, preview with the test tile server, the three centres, two
-  downloads); the phone's GPS is a test provider (`appops set
+  downloads). The phone's GPS is a test provider: `appops set
   com.android.shell android:mock_location allow`, then `cmd location
   providers add-test-provider gps` and `set-test-provider-location gps
-  --location lat,lon`). `map-satellite.yaml` screenshots the preview of
+  --location lat,lon`. `map-satellite.yaml` screenshots the preview of
   real satellite photos (Sydney, Sentinel-2). The e2e runner's
   `tap_text` scrolls down, then from the top, to find a row off screen.
-  `input text` right after a dialog opens can swap letters ("htpt"): the
-  scenarios wait 1.5 s first.
+  `input text` right after a dialog opens can swap letters ("htpt"), so
+  the scenarios wait 1.5 s first.
 - Rig lesson: an emulator left in USB mode (`check-usb`) keeps its
-  aoa-host relay connected to the fake; a debug build then connects a
-  second time through the bridge and the two fight (disconnected every
+  aoa-host relay connected to the fake. A debug build then connects a
+  second time through the bridge, and the two fight (disconnected every
   second, LINK LOST in the HUD). `scripts/emu-start.sh` now labels the
   container with its mode and restarts one left in the other mode.
 - Flakes seen in the full runs for 0.1.1, all passing when rerun:
-  `app-head-tracking` once (pan -10), `app-lens` once (no headset video),
-  and in one bridge run every scenario from `app-lens` on, with the host's
-  swap full (8 GB) and a scanner on a core: the emulator stalls, the fake
-  reports "mux Too many ping failures" and the app reconnects in a loop.
+  - `app-head-tracking` once (pan -10);
+  - `app-lens` once (no headset video);
+  - in one bridge run, every scenario from `app-lens` on. The host's
+    swap was full (8 GB) and a scanner was on a core. The emulator
+    stalls, the fake reports "mux Too many ping failures" and the app
+    reconnects in a loop.
+
   A full run wants a few GB of free memory on the PC.
-- `check-usb` on 0.1.1 (swap still full): 13 of 15 passed, `app-hud-modes`
-  and `app-lens` failed on headset video contrast and passed when rerun.
-  The run before it stopped in `emu-usb-setup.sh`: `adb root` just after a
-  reboot was dropped ("unable to connect for root: closed"); the script
-  now retries it and checks it is root.
+- `check-usb` on 0.1.1 (swap still full): 13 of 15 passed.
+  `app-hud-modes` and `app-lens` failed on headset video contrast and
+  passed when rerun. The run before it stopped in `emu-usb-setup.sh`:
+  `adb root` just after a reboot was dropped ("unable to connect for
+  root: closed"). The script now retries it and checks it is root.
 
 ## 35. "This phone" needed a second tap; stopping a download; memory of the test rig (2026-11-21)
 
 Reported on a real phone: the first tap on "This phone" asked for the
-location permission, then the preview stayed where it was; a second tap
+location permission, then the preview stayed where it was. A second tap
 centred it. Cause: once granted, the app asked the GPS alone for a fix
-(`getCurrentLocation`), which after a cold start, indoors, takes longer
-than its 30 s, and the "no position" line it then wrote sat under the
+(`getCurrentLocation`). After a cold start, indoors, that takes longer
+than its 30 s. The "no position" line it then wrote sat under the
 download button, off screen. By the second tap the system had a recent
 network position, so the "last known" shortcut worked.
 
 Fix (`MapActivity.locatePhone`): every enabled source is asked at once
-(fused on Android 12+, network, GPS) and the first answer wins; the others
-are cancelled; 30 s with no answer from any of them says so. "Looking for
-this phone's position…" and the failures now show in the caption right
-under the preview. Scenario `app-map-phone` covers the first time: the
-permission dialog, a GPS test provider that never answers and a network
-one that answers 1.5 s after the request. It failed on 0.1.1 and passes
-with the fix.
+(fused on Android 12+, network, GPS). The first answer wins and the
+others are cancelled. If none answers in 30 s, the app says so. "Looking
+for this phone's position…" and the failures now show in the caption
+right under the preview. Scenario `app-map-phone` covers the first time:
+the permission dialog, a GPS test provider that never answers, and a
+network one that answers 1.5 s after the request. It failed on 0.1.1
+and passes with the fix.
 
 Stopping a download: while one runs, "Download this area" becomes "Stop
-the download". `TileLayer.prefetch` returns a `Prefetch` handle whose
-`cancel()` ends the loop after the tile being fetched; the tiles already
+the download". `TileLayer.prefetch` returns a `Prefetch` handle. Its
+`cancel()` ends the loop after the tile being fetched. The tiles already
 saved stay, and the line under the button says how many ("Download
 stopped: 329 of 2000 tiles kept around ..."). Leaving the screen or
-changing the background also stops it (before, the download thread went
-on after the screen was closed). A finished one now ends with ": done".
+changing the background also stops it. Before, the download thread went
+on after the screen was closed. A finished one now ends with ": done".
 The test tile server takes `/delay/<ms>` (a slow network), so
-`app-map-tiles` has the time to tap Stop half way; at full speed the
+`app-map-tiles` has the time to tap Stop half way. At full speed the
 2000 local tiles were done before the tap.
 
-Rig memory: with everything stopped, the PC still had 17.7 GB used and the
-8 GB swap full. The emulator alone takes 5.4 GB (3 GB guest plus
-swiftshader); the fake and the camera are tens of MB. The swap was not
+Rig memory: with everything stopped, the PC still had 17.7 GB used and
+the 8 GB swap full. The emulator alone takes 5.4 GB (3 GB guest plus
+swiftshader). The fake and the camera are tens of MB. The swap was not
 programs: `/tmp` is a RAM tmpfs and held 9.7 GB of Claude Code scratch
-files (decompiled APKs, firmware, other projects' leftovers). Removing them
-brought the swap down to 0.76 GB. Temporary files now go to `/var/tmp`
-(disk).
+files (decompiled APKs, firmware, other projects' leftovers). Removing
+them brought the swap down to 0.76 GB. Temporary files now go to
+`/var/tmp` (disk).
 
 ## 36. Split the repo in two (app / test rig)? (2026-11-21)
 
 Question: one repo for the Android app, another for the fake Disco, fake
 SkyController 2, emulator, simulator and their tests?
 
-The two halves, by tracked lines: app 6.7k; rig about 37k (sim 26k,
-fake-sc2 6k, aoa-host 0.5k, docker images, tests/fake, tests/sim); e2e
-runner and scenarios 3.7k; shared: Makefile, scripts, sdk.lock.xml and
-patches/ (the pinned GroundSdk fork, 1.1 GB synced).
+The two halves, by tracked lines:
+- app: 6.7k;
+- rig: about 37k (sim 26k, fake-sc2 6k, aoa-host 0.5k, docker images,
+  tests/fake, tests/sim);
+- e2e runner and scenarios: 3.7k;
+- shared: Makefile, scripts, sdk.lock.xml and patches/ (the pinned
+  GroundSdk fork, 1.1 GB synced).
 
 What ties them:
-- One SDK pin for both: the app builds on the fork's AARs (groundsdk-android
-  patches 0001-0005), the fake on the same fork's arsdk-ng (patch 0001).
-  The protocol the app speaks and the one the fake answers come from the
-  same pinned arsdk-xml; two repos would need the pin kept identical by
-  hand, or the rig publishing SDK artifacts for the app.
+- One SDK pin for both. The app builds on the fork's AARs
+  (groundsdk-android patches 0001-0005), the fake on the same fork's
+  arsdk-ng (patch 0001). The protocol the app speaks and the one the
+  fake answers come from the same pinned arsdk-xml. Two repos would need
+  the pin kept identical by hand, or the rig publishing SDK artifacts
+  for the app.
 - The e2e suite is the join: 15 app-* scenarios drive the app on the
-  emulator against the fake (debug bridge or the emulated USB accessory);
-  aoa-host, the emulator image and the tile server only exist for that.
+  emulator against the fake (debug bridge or the emulated USB
+  accessory). aoa-host, the emulator image and the tile server only
+  exist for that.
 - History: of the 27 commits touching either half, 11 touched both
-  (alerts, camera tilt, map tiles, piloting, USB path): a feature is
-  usually app plus fake plus scenario, which becomes two coordinated
-  changes after a split.
+  (alerts, camera tilt, map tiles, piloting, USB path). A feature is
+  usually app plus fake plus scenario. After a split, that becomes two
+  coordinated changes.
 
-What a split would bring: a rig reusable on its own (FreeFlight, AR.Pro or
-other ARSDK apps against a fake Disco and SITL), a smaller app repo for
-pilots, separate release cadences. None is needed today: one maintainer,
-24 MB of history, and the app's releases already go out as tagged APKs.
+What a split would bring: a rig reusable on its own (FreeFlight, AR.Pro
+or other ARSDK apps against a fake Disco and SITL), a smaller app repo
+for pilots, and separate release cadences. None is needed today: one
+maintainer, 24 MB of history, and the app's releases already go out as
+tagged APKs.
 
-Decision: not now. Instead make the boundary visible inside the repo
-(rig sources under one directory, its own README and Makefile include, the
-app's README for pilots only). Split later if the rig gets users of its
-own; `git filter-repo --path` then extracts it with its history, the app
-consuming it as versioned Docker images in CI.
+Decision: not now. Instead, make the boundary visible inside the repo:
+rig sources under one directory, its own README and Makefile include,
+and the app's README for pilots only. Split later if the rig gets users
+of its own. `git filter-repo --path` then extracts it with its history,
+and the app consumes it as versioned Docker images in CI.
 
 ## 37. The test rig moved under rig/ (2026-11-21)
 
-Following section 36, the rig's parts now live in one directory; the
+Following section 36, the rig's parts now live in one directory. The
 sections above keep the paths of their time. Old to new:
 
 | Before | Now |
@@ -2168,169 +2302,182 @@ sections above keep the paths of their time. Old to new:
 | `app/fakedisco` (a module of the app's Gradle build) | `rig/fakedisco`, a Gradle project of its own |
 | rig targets in `Makefile` | `rig/rig.mk`, included by `Makefile`; `make help` lists both |
 
-`rig/README.md` describes the rig; the top README is for pilots first
+`rig/README.md` describes the rig. The top README is for pilots first
 (installing, features), then the repository's layout.
 
 After the move, Alchemy's dependency files still named
-`/work/fake-sc2/src/...` ("No rule to make target"): the fake's build
+`/work/fake-sc2/src/...` ("No rule to make target"). The fake's build
 folders (`sdk/out/olympe-linux/build/{fake-sc2,disco-probe}`,
-`sdk/out/groundsdk-android/x86_64/build/fake-sc2`) had to be deleted once.
-The Gazebo image rebuilt (comments changed in files it copies).
+`sdk/out/groundsdk-android/x86_64/build/fake-sc2`) had to be deleted
+once. The Gazebo image rebuilt (comments changed in files it copies).
 
 ## 38. Security audit of the whole repository (2026-11-21)
 
-Three read-only reviews (the app; the rig's C code; build, Docker, scripts
-and TypeScript), the main claims checked against the code. Nothing high.
-No secrets in the tree or the history; the release build has no debug
-bridge, cleartext is refused (HTTPS only), backups are off, only the
-launcher and the SDK's USB accessory activity are exported, tile cache
-paths are integers under the app's private files, preferences are
-private, location is never logged.
+Three read-only reviews: the app; the rig's C code; build, Docker,
+scripts and TypeScript. The main claims were checked against the code.
+Nothing high. No secrets in the tree or the history. The release build
+has no debug bridge. Cleartext is refused (HTTPS only) and backups are
+off. Only the launcher and the SDK's USB accessory activity are
+exported. Tile cache paths are integers under the app's private files.
+Preferences are private. Location is never logged.
 
 The app (what pilots run):
-- Medium: GroundSdk's Wi-Fi backend is on (SDK default `gsdk_wifi_enabled`
-  true, not overridden in `groundsdk_config.xml`) and auto-connection is
-  on with every model supported: before the SkyController is plugged in,
-  the app connects to any ARSDK drone announced on the phone's Wi-Fi (a
-  hotspot, a rogue access point), showing its video and telemetry and
-  feeding its data to the SDK's native parsers. Once the controller is on
-  USB, drones not behind it are dropped. Fix: Wi-Fi off, supported devices
-  limited to the Disco and the SkyController 2 (the app only uses USB).
-- Low: a hostile or broken tile server can crash the app, the moving map
-  included, in flight: no size cap on downloads (`TileLayer` readBytes),
-  no size check on decoding, `createBitmap` assumes 256 px tiles, Imagery's
-  `getPixel(... + 1)` fails on tiny images; OutOfMemoryError and
-  IllegalArgumentException escape `catch (Exception)` on pool threads,
-  which kills the process. The sticks still fly the Disco. Fix: cap the
-  body, check bounds before decoding, catch Throwable in the workers.
+- Medium: GroundSdk's Wi-Fi backend is on (SDK default
+  `gsdk_wifi_enabled` true, not overridden in `groundsdk_config.xml`).
+  Auto-connection is on with every model supported. So before the
+  SkyController is plugged in, the app connects to any ARSDK drone
+  announced on the phone's Wi-Fi (a hotspot, a rogue access point). It
+  shows its video and telemetry and feeds its data to the SDK's native
+  parsers. Once the controller is on USB, drones not behind it are
+  dropped. Fix: Wi-Fi off, supported devices limited to the Disco and
+  the SkyController 2 (the app only uses USB).
+- Low: a hostile or broken tile server can crash the app in flight, the
+  moving map included. There is no size cap on downloads (`TileLayer`
+  readBytes) and no size check on decoding. `createBitmap` assumes
+  256 px tiles. Imagery's `getPixel(... + 1)` fails on tiny images.
+  OutOfMemoryError and IllegalArgumentException escape
+  `catch (Exception)` on pool threads, which kills the process. The
+  sticks still fly the Disco. Fix: cap the body, check bounds before
+  decoding, catch Throwable in the workers.
 - Low: a custom tile URL's key shows in logcat and on the map screen.
 - Info: tile requests tell the tile servers where the pilot is (as any
-  online map); the User-Agent carries no device id.
+  online map). The User-Agent carries no device id.
 
 The rig's C code: no memory-safety bug reachable from the network.
 - Medium: the fake's mux port 4321 listens on all interfaces
-  (`fake_sc2.c` INADDR_ANY), and a new connection replaces the session:
-  anyone on the LAN can take over or keep breaking a test session, and
-  reaches Parrot's mux/ARSDK parsers in a container that mounts the
+  (`fake_sc2.c` INADDR_ANY), and a new connection replaces the session.
+  Anyone on the LAN can take over or keep breaking a test session. They
+  also reach Parrot's mux/ARSDK parsers in a container that mounts the
   repository read-write. Only the Wi-Fi debug bridge needs the LAN. Fix:
   127.0.0.1 by default, an option for the Wi-Fi case.
 - Low: `aoa-host-linux` is run with sudo (QUICKSTART) where a udev rule
-  would do; it accepts any device in accessory mode, not only `--phone`;
-  a 1 to 2 byte read past its descriptor buffer (`i + 2 <= n` then
-  `buf[i + 3]`).
+  would do. It accepts any device in accessory mode, not only `--phone`.
+  It has a 1 to 2 byte read past its descriptor buffer (`i + 2 <= n`
+  then `buf[i + 3]`).
 
 Build and tooling:
 - Medium (not tested live): FlightGear's property server (`--telnet`,
-  5401) and SITL's MAVLink TCP ports run with host networking, likely on
-  all interfaces while `make sim` runs; FlightGear's can run Nasal.
-- Low: the e2e tile server listens on 0.0.0.0 (127.0.0.1 is enough);
-  `release-key.sh` puts the keystore password on keytool's command line
-  (visible in `ps` while it runs); the `repo` launcher, Gradle, Android
-  command line tools, VirtualGL and textures are downloaded without a
-  checksum, base images pinned by tag not digest; passwordless sudo in the
-  SDK build image; the sim bridge uses `npm install`, not `npm ci`.
+  5401) and SITL's MAVLink TCP ports run with host networking. They are
+  likely on all interfaces while `make sim` runs. FlightGear's can run
+  Nasal.
+- Low:
+  - the e2e tile server listens on 0.0.0.0 (127.0.0.1 is enough);
+  - `release-key.sh` puts the keystore password on keytool's command
+    line (visible in `ps` while it runs);
+  - the `repo` launcher, Gradle, Android command line tools, VirtualGL
+    and textures are downloaded without a checksum;
+  - base images are pinned by tag, not digest;
+  - passwordless sudo in the SDK build image;
+  - the sim bridge uses `npm install`, not `npm ci`.
 
 Fixes (same day):
-- Wi-Fi drones (`ConnectionGuard`): flying on the Disco's own Wi-Fi had to
-  stay easy (short range, or with an RC transmitter), so Wi-Fi stays on.
-  GroundSdk's auto-connection now runs only while a SkyController is
-  visible (`gsdk_auto_connection_at_startup` false, started and stopped by
-  the guard). Without one, a Disco on the phone's Wi-Fi is offered on the
-  main screen ("Connect to DISCO-xxxxxx"); one tap connects it and keeps
-  its uid (`trusted_drones` preferences), and from then on it connects by
-  itself, also when back in range; any other drone seen on Wi-Fi is
+- Wi-Fi drones (`ConnectionGuard`): flying on the Disco's own Wi-Fi had
+  to stay easy (short range, or with an RC transmitter), so Wi-Fi stays
+  on. GroundSdk's auto-connection now runs only while a SkyController is
+  visible (`gsdk_auto_connection_at_startup` false, started and stopped
+  by the guard). Without one, a Disco on the phone's Wi-Fi is offered on
+  the main screen ("Connect to DISCO-xxxxxx"). One tap connects it and
+  keeps its uid (`trusted_drones` preferences). From then on it connects
+  by itself, also when back in range. Any other drone seen on Wi-Fi is
   listed, never connected (disconnected if it was). Settings > Wi-Fi
   forgets them. `gsdk_supported_devices`: DISCO, SKY_CONTROLLER_2,
   SKY_CONTROLLER_2P. Scenario `wifi-disco` (`make wifi-disco`: the fake
   Disco inside the emulator on its Wi-Fi, announced over mDNS, as for
   FreeFlight; then `E2E_CTRL_PORT=4422`).
-- Tiles: at most 2 MB read (`readAtMost`; `readNBytes` is Android 13+),
-  dimensions read before decoding (64 to 1024 px square, scaled to 256),
-  every worker wrapped in `catch (Throwable)`. The test tile server's
-  `/mode/huge` (8192 x 8192, decodes to 256 MB) and `/mode/junk` in
-  `app-map-tiles`: 33 tiles refused in the log, the app stays up.
+- Tiles: at most 2 MB read (`readAtMost`; `readNBytes` is Android 13+).
+  Dimensions are read before decoding (64 to 1024 px square, scaled to
+  256). Every worker is wrapped in `catch (Throwable)`. The test tile
+  server's `/mode/huge` (8192 x 8192, decodes to 256 MB) and
+  `/mode/junk` are used in `app-map-tiles`: 33 tiles refused in the log,
+  and the app stays up.
 - A custom URL's query values are shown and logged as `…`
-  (`TileMath.redact`, unit test); the edit dialog keeps the full URL.
+  (`TileMath.redact`, unit test). The edit dialog keeps the full URL.
 - fake-sc2: `--mux-bind`, default 127.0.0.1 (the emulator reaches it at
-  10.0.2.2, its view of the host's loopback); the Wi-Fi recipe in
-  QUICKSTART passes `FAKE_ARGS="--mux-bind 0.0.0.0"`. Test tile server on
-  127.0.0.1 too.
-- Simulator: measured with `ss` while `make sim` ran: FlightGear's
-  property server (TCP 5401), SITL's MAVLink (TCP 5760, 5762, 5763) and
-  simulated RC input (UDP 5501), Gazebo's camera input (UDP 5600) were on
-  0.0.0.0. FlightGear ignores the host in `--props=socket,...`, SITL has
-  no option (its code binds INADDR_ANY), so `rig/docker/loopback-bind`
-  is an LD_PRELOAD `bind()` wrapper in the three images turning 0.0.0.0
-  and :: into loopback, except the ports in `LOOPBACK_BIND_KEEP`
-  (Gazebo's multicast discovery 10317, 10318). Left: ephemeral ports
-  opened without a bind (SITL's JSON link to Gazebo), which an attacker
-  would have to guess. Both engines fly (`sim-flight`).
-- Not done: aoa-host's sudo and device matching, the 1 to 2 byte read in
-  its descriptor parsing, keytool's password on the command line, checksums
-  and digests for downloads and base images, sudo in the SDK image.
+  10.0.2.2, its view of the host's loopback). The Wi-Fi recipe in
+  QUICKSTART passes `FAKE_ARGS="--mux-bind 0.0.0.0"`. The test tile
+  server is on 127.0.0.1 too.
+- Simulator: measured with `ss` while `make sim` ran. These were on
+  0.0.0.0: FlightGear's property server (TCP 5401), SITL's MAVLink (TCP
+  5760, 5762, 5763) and simulated RC input (UDP 5501), Gazebo's camera
+  input (UDP 5600). FlightGear ignores the host in `--props=socket,...`.
+  SITL has no option (its code binds INADDR_ANY). So
+  `rig/docker/loopback-bind` is an LD_PRELOAD `bind()` wrapper in the
+  three images. It turns 0.0.0.0 and :: into loopback, except the ports
+  in `LOOPBACK_BIND_KEEP` (Gazebo's multicast discovery 10317, 10318).
+  Left: ephemeral ports opened without a bind (SITL's JSON link to
+  Gazebo), which an attacker would have to guess. Both engines fly
+  (`sim-flight`).
+- Not done: aoa-host's sudo and device matching, the 1 to 2 byte read
+  in its descriptor parsing, keytool's password on the command line,
+  checksums and digests for downloads and base images, sudo in the SDK
+  image.
 
 ## 39. The disco-rc probe flake (2026-11-21)
 
 `make check` failed once on `disco-rc` ("no 'Calibration_state |
 Calibration_type=NONE' within 5000 ms", the pitch calibration), then
-passed alone. A race in the script, not the fake: the probe sends
+passed alone. It was a race in the script, not the fake. The probe sends
 `Rc.Start_calibration MIN_MAX PITCH` over the ARSDK link, then moves the
-radio's channel through the control socket right away. The control socket
-is a direct, synchronous path; the command goes through mux, ARSDK
-framing and the fake's event loop. Under load the moves arrive first, the
-fake is not calibrating yet (`calibration_watch` only runs during a
-min/max calibration), the travel is never seen and the calibration never
-ends. The roll step already waited for "calibration started"; pitch, gaz
-and take-control did not. They now wait for `Calibration_state |
-Calibration_type=MIN_MAX | Channel_action=<action>` before moving. No
-other probe sends a command and then drives the control socket without
-waiting for its answer.
+radio's channel through the control socket right away. The control
+socket is a direct, synchronous path. The command goes through mux,
+ARSDK framing and the fake's event loop. Under load the moves arrive
+first, while the fake is not calibrating yet (`calibration_watch` only
+runs during a min/max calibration). The travel is never seen and the
+calibration never ends. The roll step already waited for "calibration
+started"; pitch, gaz and take-control did not. They now wait for
+`Calibration_state | Calibration_type=MIN_MAX | Channel_action=<action>`
+before moving. No other probe sends a command and then drives the
+control socket without waiting for its answer.
 
 Measured with every core busy (one shell loop per core): the old script
-failed 1 of 20 runs (at the gaz step, the same race), the fixed one passed
-70 of 70.
+failed 1 of 20 runs (at the gaz step, the same race). The fixed one
+passed 70 of 70.
 
 ## 40. What pilots say FreeFlight lacks, and the next tasks (2026-11-21)
 
 Web search (reviews, parrotpilots, ArduPilot forum). Little is written
-about the Disco's app itself; most posts are 2016 to 2019, plus a 2023 to
-2024 parrotpilots thread. What comes up:
+about the Disco's app itself. Most posts are from 2016 to 2019, plus a
+2023 to 2024 parrotpilots thread. What comes up:
 
 - Availability: the Play Store calls FreeFlight Pro "not compatible" on
-  recent phones (sideload 5.2.7 or copy it from an old phone); a
-  pre-owned Disco "won't set up"; Parrot stopped the account servers, so
+  recent phones (sideload 5.2.7 or copy it from an old phone). A
+  pre-owned Disco "won't set up". Parrot stopped the account servers, so
   flight history and flight counts are gone (workarounds: email the
   flight JSON, ask parrot.com for the data, Airdata).
 - Paid features: Flight Plan was a 20 dollar purchase tied to the Parrot
   account; vouchers from the Adventure pack could not be redeemed.
-- Logs: pilots want the log files (telemetry overlays on videos); the app
-  display and the log disagreed on altitude (150 m shown, 160 m logged).
-- Limits: the 150 m altitude cap is in the firmware, not the app (cannot
-  be lifted from an app); wish for a user set return-home altitude.
-- Controller: the SkyController sometimes needs an app restart to connect
-  (Digital Trends).
+- Logs: pilots want the log files (telemetry overlays on videos). The
+  app display and the log disagreed on altitude (150 m shown, 160 m
+  logged).
+- Limits: the 150 m altitude cap is in the firmware, not the app, so it
+  cannot be lifted from an app. Pilots wish for a user set return-home
+  altitude.
+- Controller: the SkyController sometimes needs an app restart to
+  connect (Digital Trends).
 - Media: file transfer to the phone refused for "not enough storage"
   despite free space.
-- Range and link: short range is the main complaint of those who moved to
-  ArduPilot; one wants more radio power (set by the country, which we
+- Range and link: short range is the main complaint of those who moved
+  to ArduPilot. One wants more radio power (set by the country, which we
   will not override).
 - Modes: no autonomous camera modes; with a third party RC, no loiter.
-- Reviews: landing needs a big area; the reviewer lost sight at 450 m and
-  used Return Home.
+- Reviews: landing needs a big area. The reviewer lost sight at 450 m
+  and used Return Home.
 
 What the SDK offers the Disco (BebopFamilyDroneController): Geofence,
 ReturnHome, BebopFlightPlanPilotingItf, BebopMediaStore,
 RemovableUserStorage, FlightMeter, WifiAccessPoint, DiscoFlightTuning
 (circling direction and altitude), Beeper. Correction (same day): the
-Bebop family controller also has BebopFlightDataDownloader (PUD files from
-`/internal_000/Disco/academy/`), FtpFlightLogDownloader and the FTP
-firmware updater; all go through FTP, which the fake lacks (T9.5).
+Bebop family controller also has BebopFlightDataDownloader (PUD files
+from `/internal_000/Disco/academy/`), FtpFlightLogDownloader and the FTP
+firmware updater. All go through FTP, which the fake lacks (T9.5).
 
-Plan proposed to the user (see the reply of 2026-11-21): settings for the
-Disco (geofence, return home, circling), a flight log recorded on the
-phone with GPX/KML/CSV export, recording and SD card media, link quality
-and wind estimate on the HUD, a free flight plan editor, then firmware
-updates from a local file and F-Droid.
+Plan proposed to the user (see the reply of 2026-11-21):
+- settings for the Disco (geofence, return home, circling);
+- a flight log recorded on the phone, with GPX/KML/CSV export;
+- recording and SD card media;
+- link quality and wind estimate on the HUD;
+- a free flight plan editor;
+- then firmware updates from a local file, and F-Droid.
 
 ## 41. Disco settings, Wi-Fi power, flight log (2026-11-21)
 
@@ -2341,57 +2488,67 @@ The Disco has no transmit power command. Its Broadcom radio (bcm43526,
 code, plus indoor/outdoor rules:
 
 - `usr/share/netmon/country_regul.yaml`: per country group, the allowed
-  channels and environments. All allow 2.4 GHz channels 1 to 11; on 5 GHz
-  Europe and Japan allow 36-48 indoor only, the US, Brazil and Mexico all
-  of 36-48 and 149-161 outdoor, Australia and others 149-161 (the app's
-  `WifiCountries` holds the table). `autolock` for CA, IL, US: those
-  factory countries (`/factory/country_setting.txt`) refuse a manual
-  country.
+  channels and environments. All allow 2.4 GHz channels 1 to 11. On
+  5 GHz:
+  - Europe and Japan allow 36-48, indoor only.
+  - The US, Brazil and Mexico allow all of 36-48 and 149-161 outdoor.
+  - Australia and others allow 149-161.
+
+  The app's `WifiCountries` holds the table. `autolock` is set for CA,
+  IL, US: those factory countries (`/factory/country_setting.txt`)
+  refuse a manual country.
 - `usr/bin/bcm_sel_country`, `bcm_wifid`: "set country", "autocountry
   detection failed => default US", "We have to put broadcom down and
-  change band before setting country": a change restarts the radio.
+  change band before setting country". So a change restarts the radio.
 - `usr/share/netmon/device_perf.yaml`: per board, a per-channel tx_power
-  table (20 dBm 2.4 GHz and 16 dBm 5 GHz for the Bebop boards; the
-  SkyController up to 28 dBm on 2.4 GHz). Used by netmon, not a setting.
+  table. The Bebop boards have 20 dBm on 2.4 GHz and 16 dBm on 5 GHz.
+  The SkyController goes up to 28 dBm on 2.4 GHz. Used by netmon, not a
+  setting.
 - `dragon-prog` decodes `Common.Settings.Country`, `AutoCountry` and
   `Common.WifiSettings.OutdoorSetting`, not the `wifi` feature GroundSdk's
   WifiAccessPoint uses (Anafi). SDK patch 0006 adds a WifiRegulation
   peripheral for them.
 
-So "more power" means a country whose rules allow more (FCC countries
-allow the most on 2.4 GHz) and the outdoor rules. The user asked for the
-setting and takes responsibility for matching their regulation; the app
+So "more power" means a country whose rules allow more, and the outdoor
+rules. FCC countries allow the most on 2.4 GHz. The user asked for the
+setting and takes responsibility for matching their regulation. The app
 says so next to it, and only allows it on the ground. Not known: whether
-the SkyController 2 follows the Disco's country (it has its own
+the SkyController 2 follows the Disco's country. It has its own
 `bcm_autocountry` and a `SkyController.WifiState.WifiCountryChanged`
-event). Bench check: RSSI at a fixed distance before and after.
+event. Bench check: RSSI at a fixed distance before and after.
 
 ### GroundSdk offline settings turned off
 
 GroundSdk stored the settings per drone model and sent them back at each
-connection (`gsdk_offline_settings_mode` MODEL): a reset done elsewhere was
-undone by the app. Now OFF: the Disco is the reference.
+connection (`gsdk_offline_settings_mode` MODEL). So the app undid a reset
+done elsewhere. Now OFF: the Disco is the reference.
 
 ### Flight log
 
-`FlightRecorder` (its own GroundSdk session and a HudBinder, owned by the
-main screen) writes a CSV per flight in the app's files, from the first
-flying state that is not LANDED until 3 s landed, 2 samples a second,
-flushed each line. A link loss keeps the flight open. The Flights screen
-exports GPX (height above take-off as elevation), KML (relative to the
-ground) or CSV through the system file picker (no FileProvider).
+`FlightRecorder` has its own GroundSdk session and a HudBinder, and the
+main screen owns it. It writes a CSV per flight in the app's files:
+
+- from the first flying state that is not LANDED until 3 s landed,
+- 2 samples a second,
+- flushed each line.
+
+A link loss keeps the flight open. The Flights screen exports through the
+system file picker (no FileProvider): GPX (height above take-off as
+elevation), KML (relative to the ground) or CSV.
 
 ### FTP through the controller, media (T9.5, T9.6)
 
-- GroundSdk's FTP (a Java commons-net fork) asks the controller's mux for a
-  TCP proxy to host "drone" on 21 (media), 61 (flight plan), 51 (update)
-  and on each PASV data port. fake-sc2 now registers "drone" with
-  `mux_add_host` (host byte order: libmux converts) at 127.0.0.2, where
-  `rig/disco-ftp` listens (TypeScript, run as root in its container to
-  bind 21, files given back to the rig user). Its PASV replies give
-  192.168.42.1 like a Disco: commons-net's NAT workaround then uses the
-  control connection's peer (the phone's local proxy); with 127.0.0.2 the
-  phone connected to itself and hung.
+- GroundSdk's FTP is a Java commons-net fork. It asks the controller's
+  mux for a TCP proxy to host "drone" on 21 (media), 61 (flight plan),
+  51 (update) and on each PASV data port.
+- fake-sc2 now registers "drone" with `mux_add_host` at 127.0.0.2 (host
+  byte order: libmux converts). `rig/disco-ftp` listens there. It is
+  TypeScript and runs as root in its container to bind 21. Files are
+  given back to the rig user.
+- Its PASV replies give 192.168.42.1, like a Disco. commons-net's NAT
+  workaround then uses the control connection's peer, which is the
+  phone's local proxy. With 127.0.0.2 the phone connected to itself and
+  hung.
 - Trees: `out/disco-fs/data` (the Disco's /data/ftp: internal_000/Disco/
   media, thumb, academy, internal_000/gps_data where GroundSdk uploads GPS
   ephemeris), `update`, `flightplan`.
@@ -2401,58 +2558,71 @@ ground) or CSV through the system file picker (no FileProvider).
   after a deletion.
 - Media names: `Disco_<date>T<time>+0000_<run id>.<ext>`; FTP listings
   date to the minute, so the app sorts by date then name.
-- Downloads: GroundSdk's "platform media store" writes into DCIM directly,
-  which scoped storage refuses; the app downloads into its own folder and
-  copies each file into MediaStore (DCIM/Disco FPV) on Android 10+.
-  A download in progress cannot be cut mid-file (the Bebop backend has no
-  cancel): Stop ends it after the current file.
-- The Bebop flight data downloader (PUD) uses HTTP, which the Disco does
-  not serve: our phone-side flight log stays the record.
+- Downloads: GroundSdk's "platform media store" writes into DCIM
+  directly, and scoped storage refuses that. On Android 10+ the app
+  downloads into its own folder and copies each file into MediaStore
+  (DCIM/Disco FPV). A download in progress cannot be cut mid-file,
+  because the Bebop backend has no cancel. Stop ends it after the
+  current file.
+- The Bebop flight data downloader (PUD) uses HTTP, and the Disco does
+  not serve it. Our phone-side flight log stays the record.
 
 ### Wind and the way home (T9.7)
 
-`FlightEstimator` (pure, unit-tested): wind = GPS ground velocity minus
-the airspeed along the heading, smoothed over about 20 s, only in flight
-with a pitot airspeed over 3 m/s. Time home = distance / (cruise airspeed,
-smoothed from the measured one, 12 m/s at first, plus the wind along the
-way home), at least 3 m/s. Battery drain = percent lost per second over
-the last 3 minutes of this flight (needs a minute and a 1 % drop). Battery
-for home = drain x (time home + 60 s to circle down and land); the HUD
-warns "BATTERY: GO HOME" within 10 % of it. Classic HUD: WIND and HOME
-lines; the headset keeps HOME (and LINK) only, to stay readable. Bench and
-flight to check: the drain at cruise versus climbing, and the pitot's
-airspeed against the GPS on a calm day.
+`FlightEstimator` is pure and unit-tested.
+
+- Wind = GPS ground velocity minus the airspeed along the heading,
+  smoothed over about 20 s. Only in flight, with a pitot airspeed over
+  3 m/s.
+- Time home = distance / (cruise airspeed + the wind along the way
+  home), at least 3 m/s. The cruise airspeed is smoothed from the
+  measured one, 12 m/s at first.
+- Battery drain = percent lost per second over the last 3 minutes of
+  this flight. It needs a minute and a 1 % drop.
+- Battery for home = drain x (time home + 60 s to circle down and land).
+  The HUD warns "BATTERY: GO HOME" within 10 % of it.
+
+Classic HUD: WIND and HOME lines. The headset keeps only HOME (and
+LINK), to stay readable. Bench and flight to check: the drain at cruise
+versus climbing, and the pitot's airspeed against the GPS on a calm day.
 
 ### Flight plans (T9.8)
 
-- The app writes the plan with GroundSdk's MavlinkFiles ("QGC WPL 120":
-  take-off, NAV_WAYPOINT with the height above take-off and a 30 m
-  acceptance radius, then RTL or LAND, or nothing to circle at the last
-  point); BebopFlightPlanPilotingItf uploads it as `flightPlan.mavlink` on
-  FTP port 61 and sends `Mavlink.Start("flightPlan.mavlink")`. Pause is
-  `Mavlink.Pause` (the Disco circles); GroundSdk has no stop for this
-  drone: a new start plays it from the beginning.
-- The fake reads the file from `out/disco-fs/flightplan`, takes off if
-  landed, flies each waypoint (bank towards it, climb or descend to its
-  height), sends `MissionItemExecuted` for each item, then returns home,
-  lands, or circles. Landing (ctrl `flying_state landed`) ends a plan.
+- The app writes the plan with GroundSdk's MavlinkFiles ("QGC WPL 120").
+  The plan is: take-off, then NAV_WAYPOINT items with the height above
+  take-off and a 30 m acceptance radius, then RTL or LAND, or nothing to
+  circle at the last point. BebopFlightPlanPilotingItf uploads it as
+  `flightPlan.mavlink` on FTP port 61 and sends
+  `Mavlink.Start("flightPlan.mavlink")`. Pause is `Mavlink.Pause`: the
+  Disco circles. GroundSdk has no stop for this drone, so a new start
+  plays the plan from the beginning.
+- The fake reads the file from `out/disco-fs/flightplan` and takes off
+  if landed. It flies each waypoint: it banks towards it and climbs or
+  descends to its height. It sends `MissionItemExecuted` for each item,
+  then returns home, lands, or circles. Landing (ctrl `flying_state
+  landed`) ends a plan.
 - Checks in the app before the start: the Disco's maximum altitude and
   distance (when the distance limit is on), waypoints below 30 m. The
   real Disco may also refuse with WAYPOINT_BEYOND_GEOFENCE.
 - Test gotcha: the e2e runner's scrolling searches swipe over the screen
   and drag the map; the scenario taps the map before any scrolling step.
 - Planning without a Disco: the plan screen and the Map screen share one
-  centre (`MapCentre`, kept in the `map_screen` preferences) and the same
-  ways to set it: the Disco's last position, this phone (location
-  permission), typed or pasted coordinates. A plan opens on its first
-  waypoint; else on a connected Disco's live fix until the pilot places
-  the map (a live fix isn't saved, so typed coordinates for another field
-  survive); else on the shared centre; else on the last fix. The
-  coordinates dialog selects the last coordinates it offers, so typing
-  replaces them. Scenario: `app-plan-no-disco`.
-- Not done: the SITL path (the bridge would turn the plan into an
-  ArduPilot mission). To check on the bench: that the Disco accepts the
-  take-off item (FreeFlight's plans start with one).
+  centre (`MapCentre`, kept in the `map_screen` preferences). They have
+  the same ways to set it: the Disco's last position, this phone
+  (location permission), typed or pasted coordinates. A plan opens on,
+  in this order:
+  1. its first waypoint;
+  2. a connected Disco's live fix, until the pilot places the map. A
+     live fix isn't saved, so typed coordinates for another field
+     survive;
+  3. the shared centre;
+  4. the last fix.
+
+  The coordinates dialog selects the last coordinates it offers, so
+  typing replaces them. Scenario: `app-plan-no-disco`.
+- Not done: the SITL path, where the bridge would turn the plan into an
+  ArduPilot mission. To check on the bench: that the Disco accepts the
+  take-off item. FreeFlight's plans start with one.
 
 ### Firmware updates (T9.9)
 
@@ -2461,83 +2631,93 @@ airspeed against the GPS on a calm day.
   (SHA-256 f52f226d04c986b69e4962247d09b95ac634116a5eae7d183523ce9e7f70a056),
   1.7.0 (1c06c211db7b3bd3b5a77cf6884cceb786f61a101351524010a479a850912e59),
   1.4.1 (adf14b7085e3f208443e87f3d4dcd6bf31b126220e92f0cbf3dded6fcf5ff0bf);
-  1.4.0 to 1.6.3 answer 403. PLF header: "PLF!", version as three
-  little-endian ints at 0x24, 0x28, 0x2c.
-- The app accepts only those three files (`FirmwareFiles`: SHA-256 and the
-  header must agree) and registers the file with GroundSdk's firmware store
-  (SDK patch 0008, `FirmwareManager.importLocalFirmware`); the Updater
-  then uploads it with arsdk-ng's C FTP client to port 51
-  (`disco_update.plf.tmp`, renamed `disco_update.plf`) and the Disco
+  1.4.0 to 1.6.3 answer 403. PLF header: "PLF!", then the version as
+  three little-endian ints at 0x24, 0x28, 0x2c.
+- The app accepts only those three files (`FirmwareFiles`: SHA-256 and
+  the header must agree). It registers the file with GroundSdk's
+  firmware store (SDK patch 0008, `FirmwareManager.importLocalFirmware`).
+  The Updater then uploads it with arsdk-ng's C FTP client to port 51
+  (`disco_update.plf.tmp`, renamed `disco_update.plf`). The Disco
   installs it and restarts. The updater refuses unless landed with 40 %
-  battery. Parrot's server can also be asked (it lists versions; no
-  personal data).
-- Fake: `firmware <v>` sets the version; a `disco_update.plf` in
-  `out/disco-fs/update` is read (PLF header), consumed, and the Disco
-  restarts with that version. The FTP server answers USER with 230 as
+  battery. The app can also ask Parrot's server: it lists versions and
+  needs no personal data.
+- Fake: `firmware <v>` sets the version. A `disco_update.plf` in
+  `out/disco-fs/update` is read (PLF header) and consumed, and the Disco
+  restarts with that version. The FTP server answers USER with 230, as
   busybox ftpd does: arsdk-ng's C client fails on 331.
 - `make firmware-sample` fetches 1.7.1 into out/firmware (checked) for
   app-firmware.yaml; the e2e runner has a `push` step.
-- GroundSdk collectors for Parrot's cloud (crash reports, black box, flight
-  data, flight logs, GUTMA) are off: nothing is uploaded without a Parrot
-  account, but they downloaded from the Disco and filled the phone.
+- GroundSdk collectors for Parrot's cloud (crash reports, black box,
+  flight data, flight logs, GUTMA) are off. Nothing is uploaded without a
+  Parrot account, but they downloaded from the Disco and filled the
+  phone.
 
 ### Publishing beyond GitHub (T9.10)
 
-- F-Droid's main repository: not possible as is. It builds from source and
-  rejects non-free dependencies and usage restrictions: Parrot's Ground SDK
-  EULA limits use to Parrot drones (2.1), and GroundSdk uses Google Play
-  Services location (SystemLocationCore; it falls back to Android's
-  LocationManager when Play Services is missing, but the classes must be
-  there).
-- IzzyOnDroid (a third-party F-Droid repository built from the GitHub
-  release APKs) is the realistic target; it flags non-free dependencies.
-  The repository now has `fastlane/metadata/android/en-US` (title, short
-  and full description, changelog 4, icon; screenshots to add), which both
-  read. Submitting is an external request: left to the user.
-- Firebase Crashlytics was an arsdkengine dependency nothing calls: removed
-  from the app (it is a tracker for store scanners).
+- F-Droid's main repository: not possible as is. It builds from source
+  and rejects non-free dependencies and usage restrictions:
+  - Parrot's Ground SDK EULA limits use to Parrot drones (2.1).
+  - GroundSdk uses Google Play Services location (SystemLocationCore).
+    It falls back to Android's LocationManager when Play Services is
+    missing, but the classes must be there.
+- IzzyOnDroid is the realistic target. It is a third-party F-Droid
+  repository built from the GitHub release APKs, and it flags non-free
+  dependencies. The repository now has `fastlane/metadata/android/en-US`,
+  which IzzyOnDroid and F-Droid both read: title, short and full
+  description, changelog 4, icon.
+  Screenshots are still to add. Submitting is an external request: left
+  to the user.
+- Firebase Crashlytics was an arsdkengine dependency that nothing calls.
+  It is removed from the app, since store scanners count it as a
+  tracker.
 - To go further: an SDK patch replacing Play Services location with
   LocationManager would remove the last Google dependency.
 
 ### Regression run findings (2026-11-21)
 
-- A HUD line changing faster than about twice a second (the wind direction
-  of a near-zero vector, a seconds counter next to LAST FIX's) keeps the
-  screen from ever being idle: UIAutomator dumps time out (and
-  accessibility services would be flooded). The wind below 1 m/s reads
-  "calm", the recording time shows whole minutes.
-- The emulator itself stalled once under load (system_server watchdog);
-  the scenarios that failed then passed alone.
+- A HUD line that changes faster than about twice a second keeps the
+  screen from ever being idle. Examples: the wind direction of a
+  near-zero vector, a seconds counter next to LAST FIX's. UIAutomator
+  dumps then time out, and accessibility services would be flooded. Now
+  the wind below 1 m/s reads "calm", and the recording time shows whole
+  minutes.
+- The emulator itself stalled once under load (system_server watchdog).
+  The scenarios that failed then passed alone.
 - The fake's `flying_state` control now goes through the Disco's landing
   logic (auto-record stops on landing), so a scenario no longer inherits a
   recording from the previous one.
-- The flight recorder sampled on telemetry updates (at most every 500 ms):
-  two updates arriving together lost the second (an 80 m altitude never
-  recorded). It now samples the latest state on a 500 ms timer.
-- Test harness: a failed step left the system file picker over all later
-  scenarios (the runner now closes it on restart, and the firmware picker
-  opens in Downloads); Android 15 keeps a landscape lock after the
-  landscape-only flight screens (the runner restores the scenario's
-  rotation on restart and after `back`, with `cmd window user-rotation`);
-  `wm size` gives the portrait size in landscape (scroll swipes were off
-  screen: the runner reads the current size).
-- Final full run: unit tests, FTP tests and the 6 protocol probes pass;
-  20 of 21 app scenarios pass, app-lens failed once at a lens panel
+- The flight recorder sampled on telemetry updates (at most every
+  500 ms). When two updates arrived together, the second was lost: an
+  80 m altitude was never recorded. It now samples the latest state on a
+  500 ms timer.
+- Test harness:
+  - A failed step left the system file picker over all later scenarios.
+    The runner now closes it on restart, and the firmware picker opens
+    in Downloads.
+  - Android 15 keeps a landscape lock after the landscape-only flight
+    screens. The runner restores the scenario's rotation on restart and
+    after `back`, with `cmd window user-rotation`.
+  - `wm size` gives the portrait size in landscape, so scroll swipes
+    were off screen. The runner reads the current size.
+- Final full run: unit tests, FTP tests and the 6 protocol probes pass.
+  20 of 21 app scenarios pass. app-lens failed once at a lens panel
   reading and passed twice alone (a known load flake, TASKS.md T8).
 
 ### Release 0.2.0 (2026-11-21)
 
 Built with `make release` (same signing certificate as 0.1.x, SHA-256
-1ef591703516315a4083909cae2328cfe1b3ab0140dfd2f29700658bf28c7d0c), checked
-on the emulator through the emulated USB accessory (the release has no
-debug bridge): connect, Disco settings, flight HUD, flight plan, flights,
-media and wind pass, no crash. The scenarios' `run-as` cleanups need a
-debuggable build: the release was checked from fresh installs instead.
-The firmware upload did not finish there: the emulated USB link moves
-about 60 KB/s, and the fake controller's ARSDK keep-alive (1 s pings, 3
-misses) dropped the link after 1 MiB of the 41 MB file. Over the TCP debug
-link the same scenario passes. To check on the bench: a firmware update
-through the real SkyController 2 (USB 2.0).
+1ef591703516315a4083909cae2328cfe1b3ab0140dfd2f29700658bf28c7d0c).
+Checked on the emulator through the emulated USB accessory, since the
+release has no debug bridge. Connect, Disco settings, flight HUD, flight
+plan, flights, media and wind pass, with no crash. The scenarios'
+`run-as` cleanups need a debuggable build, so the release was checked
+from fresh installs instead.
+
+The firmware upload did not finish there. The emulated USB link moves
+about 60 KB/s. The fake controller's ARSDK keep-alive (1 s pings, 3
+misses) dropped the link after 1 MiB of the 41 MB file. Over the TCP
+debug link the same scenario passes. To check on the bench: a firmware
+update through the real SkyController 2 (USB 2.0).
 
 ## 42. Several flight plans, and QGroundControl as the planner? (2026-11-21)
 
@@ -2555,16 +2735,17 @@ planning app instead of our editor.
   SET_VIEW_MODE (50000), SET_STILL_CAPTURE_MODE (50001),
   SET_PHOTO_SENSORS (50002, `usr/share/mavlink/parrot.xml`). No loiter,
   no DO_JUMP in a file.
-- Limits: "waypoints count (%d) reaching limit (%d)" (the value isn't a
-  string; to find on the bench or in the code), "FLIGHTPLAN OUT OF WA"
-  and "Check whether waypoints are in working area": the Disco refuses
-  waypoints outside its flying zone (geofence).
-- It also has a MAVLink ground station link of its own (mission upload
+- Limits: "waypoints count (%d) reaching limit (%d)". The value isn't a
+  string: to find on the bench or in the code. Also "FLIGHTPLAN OUT OF
+  WA" and "Check whether waypoints are in working area": the Disco
+  refuses waypoints outside its flying zone (geofence).
+- It also has a MAVLink ground station link of its own: mission upload
   MISSION_COUNT/ITEM/ACK, COMMAND_LONG for RTL, land, take-off,
-  MISSION_START, params; broadcast on 192.168.42.255). Over Wi-Fi only:
-  the SkyController 2's USB link carries ARSDK and no IP proxy
-  (section on the controller's mux), so QGC can't reach it through the
-  controller, and a phone on the Disco's Wi-Fi has no controller range.
+  MISSION_START, params, broadcast on 192.168.42.255. This works over
+  Wi-Fi only. The SkyController 2's USB link carries ARSDK and no IP
+  proxy (section on the controller's mux). So QGC can't reach it through
+  the controller, and a phone on the Disco's Wi-Fi has no controller
+  range.
 
 ### QGroundControl as the planner
 
@@ -2574,73 +2755,81 @@ planning app instead of our editor.
   for current versions; dual Apache 2.0 / GPLv3.
 - Its file is `.plan` JSON: `mission.items` of SimpleItem (command,
   frame, params[7] = param1..4, lat, lon, alt, autoContinue) and
-  ComplexItem; a survey or corridor scan saves its generated items in
-  `TransectStyleComplexItem.Items` (QGC's `_save`, and its loader
-  requires them), so an importer needs no survey code. `plannedHomePosition`
-  gives where it was planned. QGC also loads "QGC WPL 110/120" text but
-  only saves `.plan` (and KML).
-- On Android QGC keeps plans in its own storage; other apps can't read
-  them on Android 11+, and QGC has no share action. The working path is
-  QGC on a computer (or a QGC that saves where the user can reach), then
-  the `.plan` file copied to the phone (Downloads, cloud, mail) and
-  opened in our app through Android's file picker.
+  ComplexItem. A survey or corridor scan saves its generated items in
+  `TransectStyleComplexItem.Items` (QGC's `_save`), and its loader
+  requires them. So an importer needs no survey code.
+  `plannedHomePosition` gives where it was planned. QGC also loads "QGC
+  WPL 110/120" text but only saves `.plan` (and KML).
+- On Android QGC keeps plans in its own storage. Other apps can't read
+  them on Android 11+, and QGC has no share action. The working path:
+  1. QGC on a computer, or a QGC that saves where the user can reach;
+  2. the `.plan` file copied to the phone (Downloads, cloud, mail);
+  3. the file opened in our app through Android's file picker.
 - Upload stays ours in every case: only our app talks to the Disco
   through the controller (FTP port 61, `Mavlink.Start`).
 
 ### Verdict
 
-QGC can't replace our flight plan screen (it can't upload through the
-SkyController 2), but it is a good editor for complex plans (surveys,
-many waypoints, terrain). Recommended:
+QGC can't replace our flight plan screen, because it can't upload
+through the SkyController 2. But it is a good editor for complex plans:
+surveys, many waypoints, terrain. Recommended:
 1. A plan library in the app: named plans, save, save as, open, rename,
    duplicate, delete; each with its planned start area.
 2. Import `.plan` (QGC, surveys included) and `.waypoints` / QGC WPL;
    export `.plan` so a plan drawn on the phone can be refined in QGC.
    Import keeps the commands the Disco knows, refuses AMSL or terrain
    altitudes it can't convert safely, and lists what it dropped.
-3. Distance check before the upload: from the Disco's position (or
-   home) to the first waypoint and to the farthest one; a warning past
-   a few hundred metres, a refusal past the flying zone's maximum
-   distance or beyond the Disco's range (about 2 km), as the Disco would
+3. Distance check before the upload, from the Disco's position (or
+   home) to the first waypoint and to the farthest one. A warning past
+   a few hundred metres. A refusal past the flying zone's maximum
+   distance or beyond the Disco's range (about 2 km): the Disco would
    refuse anyway (out of its working area).
 
 ### Done (2026-11-21)
 
 - Plan library (`PlanLibrary`): one QGC `.plan` file per plan in
-  `files/plans`, the open one in the `flight_plans` preferences; Open,
-  New, and from the plan's name Rename, Duplicate, Export, Delete. The
-  plan from the old `flight_plan` preferences becomes "Plan 1".
-- `PlanFiles`: writes `.plan` (fixed wing, ArduPilot firmware type,
-  relative heights), so an exported plan opens in QGC, and reads back
+  `files/plans`. The open one is kept in the `flight_plans` preferences.
+  Actions: Open, New, and from the plan's name Rename, Duplicate,
+  Export, Delete. The plan from the old `flight_plan` preferences
+  becomes "Plan 1".
+- `PlanFiles` writes `.plan` (fixed wing, ArduPilot firmware type,
+  relative heights), so an exported plan opens in QGC. It reads back
   what it wrote. QGC import was built (surveys through their saved
-  `Items`, loiters, camera triggers, sea-level heights) then removed at
+  `Items`, loiters, camera triggers, sea-level heights), then removed at
   the user's request: QGC plans are too different from what the Disco
   plays to be worth converting.
-- Waypoint actions (the Disco firmware's steps): ground speed from here
-  (DO_CHANGE_SPEED, type 1 as Parrot documents), circling n seconds
-  (NAV_DELAY), video start/stop, photos every n seconds
-  (IMAGE_START_CAPTURE in Parrot's layout: P1 interval, P2 count 0,
-  P3 format 12), photos stop. The app writes the Disco's file itself
-  (same format as GroundSdk's MavlinkFiles), unit-tested. "If the link is
-  lost: return home / go on with the plan" (FlightPlanSettings
-  ReturnHomeOnDisconnect through GroundSdk).
-- Start check: refused without a Disco position, when a waypoint is more
-  than 2 km from the Disco (a plan for another field) or beyond the
-  flying zone's distance; asks first when the first waypoint is over
-  500 m away.
-- Not offered: panoramas (hovering), regions of interest and view modes
-  (the Disco's camera looks ahead), Sequoia photo sensors, distance-based
-  photos (the firmware's parrot.xml says SET_STILL_CAPTURE_MODE takes
-  centimetres while Parrot's docs and GroundSdk say metres: unsafe until
-  checked).
+- Waypoint actions (the Disco firmware's steps):
+  - ground speed from here (DO_CHANGE_SPEED, type 1 as Parrot
+    documents);
+  - circling n seconds (NAV_DELAY);
+  - video start/stop;
+  - photos every n seconds (IMAGE_START_CAPTURE in Parrot's layout: P1
+    interval, P2 count 0, P3 format 12);
+  - photos stop.
+
+  The app writes the Disco's file itself, in the same format as
+  GroundSdk's MavlinkFiles, unit-tested. "If the link is lost: return
+  home / go on with the plan" (FlightPlanSettings ReturnHomeOnDisconnect
+  through GroundSdk).
+- Start check: refused without a Disco position. Refused when a
+  waypoint is more than 2 km from the Disco (a plan for another field)
+  or beyond the flying zone's distance. Asks first when the first
+  waypoint is over 500 m away.
+- Not offered:
+  - panoramas (hovering);
+  - regions of interest and view modes (the Disco's camera looks ahead);
+  - Sequoia photo sensors;
+  - distance-based photos. The firmware's parrot.xml says
+    SET_STILL_CAPTURE_MODE takes centimetres, while Parrot's docs and
+    GroundSdk say metres: unsafe until checked.
 - Fake: plays speed (airspeed in `state`), circling for NAV_DELAY, photos
   every n s, video start/stop; `DISCO_MISSION_MAX` 200.
 - Bench checks: the Disco's own waypoint limit, that DO_CHANGE_SPEED type
   1 is taken (and its range), NAV_DELAY circling on the Disco, photos
   during a plan, link-loss setting.
-- App fix found by the test: before the pilot placed the map, it followed
-  the flying Disco and rewrote the caption on every GPS update; now it
-  centres on the Disco once.
+- App fix found by the test: before the pilot placed the map, it
+  followed the flying Disco and rewrote the caption on every GPS update.
+  Now it centres on the Disco once.
 
 ### Release 0.3.0 (2026-11-22), and the bench list
 
@@ -2648,12 +2837,16 @@ Built with `make release` (same signing certificate, SHA-256
 1ef591703516315a4083909cae2328cfe1b3ab0140dfd2f29700658bf28c7d0c),
 versionCode 5. Smoke test of the release on the emulator (no debug
 bridge, so no Disco): `app-plan-no-disco` without its `run-as` cleanups,
-then the plan menu (Rename, Duplicate, Export), passes.
+then the plan menu (Rename, Duplicate, Export). It passes.
 
-`docs/BENCH.md` gathers what only the real hardware can tell: section
-29's checklist, the open bench points of T8.3, T8.5, T8.8, T9.1, T9.2,
-T9.6, and the flight plan steps (whether the Disco takes the file with
-speed, circling and photos, its waypoint limit, the link-loss setting).
+`docs/BENCH.md` gathers what only the real hardware can tell:
+
+- section 29's checklist;
+- the open bench points of T8.3, T8.5, T8.8, T9.1, T9.2, T9.6;
+- the flight plan steps: whether the Disco takes the file with speed,
+  circling and photos, its waypoint limit, the link-loss setting.
+
+
 Since section 29 the app does send flight commands: a plan start takes
 off, and the Disco settings, Wi-Fi and RC screens write to the Disco.
 
@@ -2682,64 +2875,75 @@ SkyController 2") is now built.
 
 - Controller: `wifid --mode STA --ip 192.168.42.3` (`etc/boxinit.d/
   50-wifi.rc`), so it sets its own address. `mppd`'s drone manager keeps
-  `known_drones` (serial, SSID, security, key) and picks, in the Wi-Fi scan
-  results, a known drone by its serial ("no known drone found in scan
-  results", "drone selected: serial=..., ssid=..."), connects to its SSID,
-  then to `192.168.42.1:44444` (the ARSDK handshake, section 8). A new
-  drone is joined only on the app's `DroneManager.Connect`, which our app
-  doesn't send (FreeFlight's drone list does).
-- The serial comes from the beacon: the Disco's `sbin/broadcom_setup.sh`
-  adds a Parrot element, `bcmwl add_ie 3 <len> 90:03:B7 <data>` with data
-  = the model id `090e`, the serial number in ASCII (`/factory/serial.txt`),
-  a 0 byte. The SSID is the product name, `DISCO-` and the serial's last 6
-  characters by default (`etc/init.d/rcS_product_name`). The Disco's
-  access point is open by default (`netmon_config.yaml`: security NONE),
-  20 MHz, 802.11ac off; its MAC address is `A0:14:3D` and 3 bytes from the
-  serial unless the factory set one.
+  `known_drones` (serial, SSID, security, key). It picks a known drone by
+  its serial in the Wi-Fi scan results ("no known drone found in scan
+  results", "drone selected: serial=..., ssid=..."). It connects to its
+  SSID, then to `192.168.42.1:44444` (the ARSDK handshake, section 8). A
+  new drone is joined only on the app's `DroneManager.Connect`. Our app
+  doesn't send it; FreeFlight's drone list does.
+- The serial comes from the beacon. The Disco's `sbin/broadcom_setup.sh`
+  adds a Parrot element, `bcmwl add_ie 3 <len> 90:03:B7 <data>`. The data
+  is the model id `090e`, the serial number in ASCII
+  (`/factory/serial.txt`), then a 0 byte.
+- The SSID is the product name: by default `DISCO-` and the serial's
+  last 6 characters (`etc/init.d/rcS_product_name`).
+- The Disco's access point is open by default (`netmon_config.yaml`:
+  security NONE), 20 MHz, 802.11ac off. Its MAC address is `A0:14:3D`
+  and 3 bytes from the serial, unless the factory set one.
 - The controller's `wifid` reads that element from scan results
   (`netmon_scan_get_oui_data`, `bcm_scan: OUI ...`).
 
 ### Built
 
-- `rig/docker/wifi-ap` (hostapd, dnsmasq, iw): `scan` lists the Parrot
-  devices in range from that element and prints the first Disco's SSID,
-  serial, BSSID and security; `ap` runs the Disco's access point with
-  them: SSID, BSSID, the same element (`vendor_elements=dd..9003b7090e
-  <serial>00`), 192.168.42.1, DHCP from .10 (unused by the controller,
-  harmless).
+- `rig/docker/wifi-ap` (hostapd, dnsmasq, iw):
+  - `scan` lists the Parrot devices in range from that element. It
+    prints the first Disco's SSID, serial, BSSID and security.
+  - `ap` runs the Disco's access point with them: SSID, BSSID, the same
+    element (`vendor_elements=dd..9003b7090e
+    <serial>00`), 192.168.42.1, DHCP from .10. The controller doesn't
+    use DHCP, but it does no harm.
 - `rig/scripts/real-sc2-wifi.sh`, `make disco-scan`, `make real-sc2`,
   `make real-sc2-stop` (also in `make stop`).
-- fake-sc2: `--name`, `--serial` (reported as ProductSerialHigh, the
-  first 6 characters, and Low), `--video-bind` (the camera input on
-  127.0.0.1 here, instead of all addresses in `--disco` mode). In
-  `make real-sc2` it runs `--disco --publisher-net` (in case the
-  controller also looks for the drone by net discovery), disco-ftp on
-  192.168.42.1 (the controller proxies the app's FTP to the drone).
+- fake-sc2 options:
+  - `--name`;
+  - `--serial`, reported as ProductSerialHigh (the first 6 characters)
+    and Low;
+  - `--video-bind`: the camera input on 127.0.0.1 here, instead of all
+    addresses in `--disco` mode.
+- In `make real-sc2` fake-sc2 runs `--disco --publisher-net`, in case
+  the controller also looks for the drone by net discovery. disco-ftp
+  runs on 192.168.42.1, because the controller proxies the app's FTP to
+  the drone.
 
 ### The PC's Wi-Fi card (Intel, iwlwifi)
 
 - It can run an access point next to its own connection
-  (`#{ managed } <= 2, #{ AP } <= 1, #channels <= 1`), so the PC stays
-  online, but on the connection's channel only. The 5 GHz channels are
-  "No IR" for an access point under its self-managed regulatory domain
-  (country 00): hostapd refused channel 36. So a 5 GHz connection is moved
-  to the same network's 2.4 GHz access point for the session (band set to
-  bg, put back by `make real-sc2-stop`; the saved band is kept across a
-  second start). Here: channel 10.
+  (`#{ managed } <= 2, #{ AP } <= 1, #channels <= 1`). So the PC stays
+  online, but the access point is on the connection's channel only.
+- The 5 GHz channels are "No IR" for an access point under its
+  self-managed regulatory domain (country 00): hostapd refused channel
+  36. So for the session, a 5 GHz connection is moved to the same
+  network's 2.4 GHz access point. The band is set to bg and put back by
+  `make real-sc2-stop`. The saved band is kept across a second start.
+  Here: channel 10.
 - NetworkManager hands a new interface to wpa_supplicant at once, and
-  hostapd then fails ("Could not configure driver mode"). The interface is
-  added first (`wifi-ap iface`), set unmanaged, then hostapd starts.
+  hostapd then fails ("Could not configure driver mode"). So the
+  interface is added first (`wifi-ap iface`) and set unmanaged, then
+  hostapd starts.
 
 ### Checked (2026-12-12, without the controller)
 
 - The scan parser and the element agree (a sample scan with a known
   serial; `dd189003b7090e` and the serial for an 18 character serial).
-- `make real-sc2` with a test identity (DISCO-FAKE01): the PC moved to
-  2.4 GHz (channel 10), the access point up (`AP-ENABLED`, 192.168.42.1),
-  the PC still online; Parrot's example controller
-  (`arsdk-ng-controller --discovery-net 192.168.42.1`) found the fake
-  Disco by name and serial, connected and got its states; `make
-  real-sc2-stop` removed the interface and put the PC back on 5 GHz.
+- `make real-sc2` with a test identity (DISCO-FAKE01):
+  - the PC moved to 2.4 GHz (channel 10);
+  - the access point came up (`AP-ENABLED`, 192.168.42.1);
+  - the PC stayed online;
+  - Parrot's example controller (`arsdk-ng-controller --discovery-net
+    192.168.42.1`) found the fake Disco by name and serial, connected
+    and got its states;
+  - `make real-sc2-stop` removed the interface and put the PC back on
+    5 GHz.
 - The card does not see its own beacon, so the element was checked in
   hostapd's configuration only.
 - `fake-test`: 6 of 6 probes pass after the serial change.
@@ -2761,18 +2965,18 @@ Disco of its own, and the controller find it by itself?
 
 ### What the controller does by itself
 
-- `mppd` (SkyController 2, 1.0.9) keeps a list of known Discos. On its own
-  it joins only a known serial seen in a beacon; its log strings show the
-  rule ("no known drone found in scan results"). Nothing in the firmware
-  joins an unknown Disco on its own.
+- `mppd` (SkyController 2, 1.0.9) keeps a list of known Discos. On its
+  own it joins only a known serial seen in a beacon. Its log strings show
+  the rule ("no known drone found in scan results"). Nothing in the
+  firmware joins an unknown Disco on its own.
 - A new Disco is joined on the app's `DroneManager.Connect(serial, key)`.
-  FreeFlight sends it from its drone list; the list comes from
-  `DroneManager.DiscoverDrones`, answered with `Drone_list_item`s
-  (serial, model, name, connection order, active, visible, security,
-  saved key, RSSI). The joined Disco becomes known.
+  FreeFlight sends it from its drone list. The list comes from
+  `DroneManager.DiscoverDrones`, answered with `Drone_list_item`s:
+  serial, model, name, connection order, active, visible, security,
+  saved key, RSSI. The joined Disco becomes known.
 - GroundSdk already wraps this as the `DroneFinder` peripheral of the
-  remote control (`SkyControllerDroneFinder`): `refresh()` sends
-  `DiscoverDrones`, `connect(drone[, password])` sends `Connect`. A
+  remote control (`SkyControllerDroneFinder`). `refresh()` sends
+  `DiscoverDrones`, and `connect(drone[, password])` sends `Connect`. A
   SkyController 2 reports the joined Disco with both
   `Skyctrl.DeviceState.ConnexionChanged` and
   `Drone_manager.Connection_state` (both in `mppd`'s strings).
@@ -2780,43 +2984,48 @@ Disco of its own, and the controller find it by itself?
 ### What was built
 
 - App: Settings, SkyController 2, "Discos the controller sees"
-  (`ControllerDronesActivity`, `ControllerDrones`): the Discos in range,
-  the connected one first, then the known ones, then by signal; a tap asks
-  to confirm (the controller leaves its Disco) or for the password of a
-  secured new Disco, then connects. Useful in the field too: a new or
-  replaced Disco without FreeFlight.
-- `make real-sc2` (default `DISCO=fake`) generates a Disco of its own once
-  into `out/fake-disco.env`: `DISCO-xxxxxx`, serial `PI040409FAKExxxxxx`
-  (18 characters, as a Disco's), address `a0:14:3d:xx:xx:xx`. Kept, so the
-  controller knows it the next time. `DISCO=real` keeps the scanned
-  identity (section 43).
-- fake-sc2 (mux mode) answers the drone manager: `DiscoverDrones` lists
-  the fake Disco and the Discos added by `ctrl drone_add <serial> <name>
-  [wpa2]`; `Connect` to one of them drops the link, and after 2 s the fake
-  Disco comes back under that name and serial (it "becomes" that Disco);
-  a secured Disco not known yet without a key gets
-  `Authentication_failed`, a serial not in range `Connection_refused`.
-  The fake reports the link with `Skyctrl.DeviceState.ConnexionChanged`
-  only, as before (GroundSdk's drone uid is then `SC:<name>:<model>`).
+  (`ControllerDronesActivity`, `ControllerDrones`). It lists the Discos
+  in range: the connected one first, then the known ones, then by
+  signal. A tap asks to confirm, since the controller leaves its Disco.
+  For a secured new Disco it asks for the password instead. Then it
+  connects. Useful in the field too: a new or replaced Disco without
+  FreeFlight.
+- `make real-sc2` (default `DISCO=fake`) generates a Disco of its own
+  once, into `out/fake-disco.env`: `DISCO-xxxxxx`, serial
+  `PI040409FAKExxxxxx` (18 characters, as a Disco's), address
+  `a0:14:3d:xx:xx:xx`. It is kept, so the controller knows it the next
+  time. `DISCO=real` keeps the scanned identity (section 43).
+- fake-sc2 (mux mode) answers the drone manager:
+  - `DiscoverDrones` lists the fake Disco and the Discos added by
+    `ctrl drone_add <serial> <name> [wpa2]`.
+  - `Connect` to one of them drops the link. After 2 s the fake Disco
+    comes back under that name and serial: it "becomes" that Disco.
+  - A secured Disco not known yet, without a key, gets
+    `Authentication_failed`. A serial not in range gets
+    `Connection_refused`.
+  - The fake reports the link with `Skyctrl.DeviceState.ConnexionChanged`
+    only, as before. GroundSdk's drone uid is then `SC:<name>:<model>`.
 
 ### Checked
 
 - `rig/tests/fake/sc2-drone-manager.probe`: the list, the refusals, the
   switch and the new identity in the Disco's settings.
 - `ControllerDronesTest` (order, labels, password).
-- `tests/scenarios/app-controller-drones.yaml` on the emulator, 27 steps
-  pass: the list (connected first, the secured one asking for its
-  password), a connection to DISCO-123456 (the main screen then shows it
-  connected), and back to DISCO-FAKE01.
+- `tests/scenarios/app-controller-drones.yaml` on the emulator, 27
+  steps pass:
+  - the list, connected first, the secured one asking for its password;
+  - a connection to DISCO-123456, after which the main screen shows it
+    connected;
+  - back to DISCO-FAKE01.
 - No regression: `fake-test` 7 of 7, and `app-connect`, `app-link-loss`,
   `app-rc`, `app-disco-settings` pass.
 
 ### Unknown until tried with the controller
 
-- Whether the real controller lists the PC's Disco (it should: the beacon
-  element is a Disco's), and whether, with your Disco and the PC's both in
-  range, it stays on the one picked last (its connection order says so,
-  not verified).
+- Whether the real controller lists the PC's Disco. It should: the
+  beacon element is a Disco's.
+- Whether, with your Disco and the PC's both in range, it stays on the
+  one picked last. Its connection order says so, not verified.
 
 ## Sources
 

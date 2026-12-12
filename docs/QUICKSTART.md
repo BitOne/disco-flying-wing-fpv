@@ -28,10 +28,11 @@ together, then recipes for the usual setups.
 - **fake camera** (`make video`): a moving test pattern with a clock.
   `VIDEO_ENV="-e CLOCK_CODE=1"` draws the wall clock as a code for latency
   measurements (`make latency`).
-- **simulator** (`make sim`): ArduPlane SITL flying a flying wing, its
-  camera from FlightGear (`SIM_ENGINE=flightgear`, the default) or Gazebo
-  (`SIM_ENGINE=gazebo`, real 3D objects, camera tilt and pan, crashes),
-  and the bridge feeding the fake from it. It replaces the fake camera.
+- **simulator** (`make sim`): ArduPlane SITL flying a flying wing, and
+  the bridge feeding the fake from it. The camera comes from FlightGear
+  (`SIM_ENGINE=flightgear`, the default) or Gazebo (`SIM_ENGINE=gazebo`:
+  real 3D objects, camera tilt and pan, crashes). It replaces the fake
+  camera.
 - **emulator** (`make emu`): a headless Android 15 phone. `make emu-usb`
   instead plugs the fake controller into it as a real USB accessory.
 - **e2e scenarios** (`tests/scenarios/*.yaml`, `make e2e`): drive the app
@@ -69,12 +70,13 @@ make sim-view                # optional: the Disco seen from the pilot's spot, o
 Open the flight view or the headset view in the app. To fly:
 
 - The controller's sticks: `printf 'sticks 0 50 0\n' | nc -q1 127.0.0.1 4322`
-  (roll, pitch, throttle, -100 to 100; pitch forward dives). Centred
-  sticks: it circles (loiter).
+  (roll, pitch, throttle, from -100 to 100). Pitch forward dives. With
+  centred sticks it circles (loiter).
 - Buttons: `button takeoff`, `button rth` (return home), `axis left_slider -50`
   (camera tilt).
-- A crash: `make sim-crash` (nose in: motor cut out, then the link lost),
-  or dive with the sticks (it slides to a stop: motor cut out, landed).
+- A crash: `make sim-crash` (nose in): motor cut out, then the link
+  lost. Or dive with the sticks: it slides to a stop, motor cut out,
+  landed.
 - `make sim-stop` stops the simulator and resets the fake (flight model,
   crash flags). `make stop` stops everything.
 
@@ -101,11 +103,12 @@ The phone asks "Open Disco FPV to handle Fake SkyController 2?": OK
 (tick "always" to skip it next time). Then the app connects as to a real
 controller. Notes:
 
-- `sudo`: aoa-host needs the USB device files; a udev rule giving your user
-  access to the phone works too.
+- `sudo`: aoa-host needs the USB device files. A udev rule giving your
+  user access to the phone works too.
 - `--phone` names the only device aoa-host touches. Once in accessory mode
-  the phone shows up as `18d1:2d00` or `18d1:2d01`, and adb over USB may
-  stop until you unplug it; use `adb tcpip` first if you need adb meanwhile.
+  the phone shows up as `18d1:2d00` or `18d1:2d01`. adb over USB may then
+  stop until you unplug it. Use `adb tcpip` first if you need adb
+  meanwhile.
 - If the app was opened before the phone was plugged, Android asks for the
   USB permission instead: allow it.
 
@@ -120,17 +123,17 @@ make app DEBUG_BRIDGE=192.168.1.20  # your PC's address on that network
 adb install -r out/disco-fpv-debug.apk
 ```
 
-By default the fake listens on this PC only (127.0.0.1): whoever connects
-to it takes the session over, so open it to the network only for this, on
-a network you trust, and let TCP 4321 through the PC's firewall for the
-phone's address only. Open the app: it connects to the
-fake controller over Wi-Fi, video included (the mux carries it). Rebuild
-with plain `make app` for the emulator (10.0.2.2).
+By default the fake listens on this PC only (127.0.0.1). Whoever
+connects to it takes the session over. So open it to the network only for
+this, on a network you trust. Let TCP 4321 through the PC's firewall for
+the phone's address only. Open the app: it connects to the fake
+controller over Wi-Fi, video included (the mux carries it). Rebuild with
+plain `make app` for the emulator (10.0.2.2).
 
 ### With your real SkyController 2, flying the simulator
 
-The PC plays a Disco's Wi-Fi: the controller connects to it as to a
-Disco, its sticks fly the simulated Disco, and the phone on the
+The PC plays a Disco's Wi-Fi. The controller connects to it as to a
+Disco, and its sticks fly the simulated Disco. The phone on the
 controller's USB shows the simulator's video and HUD, exactly as in the
 field (`NOTES.md` sections 43 and 44). Nothing is installed on the
 controller.
@@ -149,17 +152,17 @@ your Disco, switch it on and pick it on the same screen.
 - The PC's Disco is generated once into `out/fake-disco.env` (name,
   serial, address) and kept, so the controller knows it next time. Your
   real Disco can stay on.
-- Without pairing: `make disco-scan` once, with your real Disco on near
-  the PC, reads its name and serial from its Wi-Fi beacon into
-  `out/real-disco.env`; then `make real-sc2 DISCO=real` with the real
-  Disco off. The controller joins it as your Disco.
+- Without pairing: run `make disco-scan` once, with your real Disco on
+  near the PC. It reads the Disco's name and serial from its Wi-Fi beacon
+  into `out/real-disco.env`. Then run `make real-sc2 DISCO=real` with the
+  real Disco off. The controller joins it as your Disco.
 - The PC's Wi-Fi card runs the access point next to its own connection,
-  on the same channel, and here only on 2.4 GHz: a connection on 5 GHz is
-  moved to the network's 2.4 GHz access point for the session, and back
-  with `make real-sc2-stop`. The router must offer 2.4 GHz.
+  on the same channel. Here that works only on 2.4 GHz. A connection on
+  5 GHz is moved to the network's 2.4 GHz access point for the session,
+  and back with `make real-sc2-stop`. The router must offer 2.4 GHz.
 - Like the Disco, the access point is open (no password), unless your
   Disco has one: `make real-sc2 DISCO_KEY=...`. The fake Disco also
-  answers on the PC's other networks (TCP 44444): use it on a network you
+  answers on the PC's other networks (TCP 44444). Use it on a network you
   trust, and only while testing.
 - `WIFI_IFACE=...` picks the Wi-Fi card when the PC has several.
 

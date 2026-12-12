@@ -67,12 +67,12 @@ Note: both images accept the Android SDK licences non-interactively
   `zlib1g-dev`. Binaries in `sdk/out/olympe-linux/staging/usr/bin/`.
 - [x] **T1.2 Demo app reaches the unmodified example.** Gradle init script
   `scripts/gradle/debug-bridge.init.gradle` sets the demo's
-  `arsdk_debug_usb_bridge_address`/`_port` (default `10.0.2.2:4321`; the
-  example's mux port is hard-coded to 4321). Example run with
+  `arsdk_debug_usb_bridge_address`/`_port` (default `10.0.2.2:4321`). The
+  example's mux port is hard-coded to 4321. The example runs with
   `--mux --no-publisher-avahi --no-publisher-net` in a host-network
   container. Result: the app logs "Connected to debug bridge, starting MUX
   backend and discovery", and both sides open mux channels 2 and 3. No
-  device appears: mux discovery (`libarsdkctrl/src/mux/arsdk_discovery_mux.c`,
+  device appears. Mux discovery (`libarsdkctrl/src/mux/arsdk_discovery_mux.c`,
   `is_devtype_supported`) drops types outside the app's USB list, and the
   example announces `ARSDK_DEVICE_TYPE_BEBOP_2`. Fixed by T1.3/T1.4.
   Also: `device.c` parses `--replay-file` but never uses it.
@@ -159,15 +159,16 @@ guest UDP to the host, so the fake Disco runs inside the emulator.
 - [x] **T1.9 mDNS helper.** Debug helper app (Kotlin) registering
   `_arsdk-090e._udp` "DISCO-FAKE01" port 44444 through Android NSD.
 - [x] **T1.10 FreeFlight run.** `make emu`, then
-  `make freeflight FREEFLIGHT_APK=<your copy>` (builds T1.7/T1.9, starts
-  the fake camera on host UDP 56004/56005 redirected into the emulator,
-  the fake Disco, the mDNS announce, installs and launches FreeFlight),
-  then `make e2e SCENARIOS=tests/scenarios/freeflight-*.yaml
-  E2E_CTRL_PORT=4422`, `make freeflight-stop` afterwards. Terms must be
+  `make freeflight FREEFLIGHT_APK=<your copy>`, then
+  `make e2e SCENARIOS=tests/scenarios/freeflight-*.yaml
+  E2E_CTRL_PORT=4422`, and `make freeflight-stop` afterwards.
+  `make freeflight` builds T1.7/T1.9, starts the fake camera on host UDP
+  56004/56005 redirected into the emulator, starts the fake Disco and the
+  mDNS announce, then installs and launches FreeFlight. Terms must be
   accepted once by hand in a fresh emulator. Result: FreeFlight lists
-  "Disco" (battery from the fake), shows the live test pattern on the home
-  tile and full screen, and its HUD follows the fake's telemetry (speed,
-  altitude, battery, GPS, flying state). One fix needed: magnetometer
+  "Disco" (battery from the fake). It shows the live test pattern on the
+  home tile and full screen. Its HUD follows the fake's telemetry (speed,
+  altitude, battery, GPS, flying state). One fix was needed: magnetometer
   calibration states (otherwise "Please calibrate your drone"). Expected
   gap: "A remote controller is required to pilot the drone" (Wi-Fi only,
   no SkyController). Altitude is drawn without a UI text node, so the
@@ -175,29 +176,31 @@ guest UDP to the host, so the fake Disco runs inside the emulator.
   `docs/screenshots/m1b-freeflight-*.png`.
 
 - [x] **T1.11 Flight states.** The fake reacts to piloting commands the
-  way a Disco does (flight simulation in `fake_sc2.c`, `flight_tick`):
-  TakeOff gives motor ramping, then after the throw (automatic after 2 s,
-  or `throw` on the control socket) taking off while climbing at 5 m/s to
-  50 m, then hovering (the Disco circles). UserTakeOff(1) arms a hand
+  way a Disco does (flight simulation in `fake_sc2.c`, `flight_tick`).
+  TakeOff gives motor ramping. After the throw (automatic after 2 s, or
+  `throw` on the control socket), it reports taking off while climbing at
+  5 m/s to 50 m, then hovering (the Disco circles). UserTakeOff(1) arms a hand
   launch and waits for `throw`. Landing descends at 4 m/s to landed.
   Emergency cuts the motor and lands after 1 s. NavigateHome(1) reports
   return home in progress for 5 s then finished (circling), NavigateHome(0)
   stops it. Home position (`HomeChanged`) set at the first GPS fix or with
   `home`. The control socket's new `state` query reports
-  `<flying state> alt=<m> home=<0|1> pcmd=<n>`; telemetry set by hand
+  `<flying state> alt=<m> home=<0|1> pcmd=<n>`. Telemetry set by hand
   (altitude, airspeed, flying_state) stops the simulation, so scripted
-  scenarios are unchanged. Runner: `expect_fake` (poll a control query),
-  `tap` (screen fractions), `tap_id` (resource id). A controller
-  reconnecting over Wi-Fi now replaces the stale session instead of being
-  rejected until it times out. Checks:
-  `tests/scenarios/freeflight-piloting.yaml` (FreeFlight's return home,
-  STOP RTH and LANDING buttons; FreeFlight has no take-off without a
-  SkyController) and `tests/scenarios/demo-piloting.yaml` (GroundSdk demo
-  through the fake SkyController 2: take-off, return home, landing,
-  take-off then emergency), both passing. FreeFlight shows altitude only
-  with a GPS fix, and the distance from the phone, so `make freeflight`
-  puts the emulator's location at the scenarios' home (68 m shown, as
-  computed).
+  scenarios are unchanged. New runner steps: `expect_fake` (poll a
+  control query), `tap` (screen fractions), `tap_id` (resource id). A
+  controller reconnecting over Wi-Fi now replaces the stale session. Before,
+  it was rejected until the old session timed out. Checks, both passing:
+  - `tests/scenarios/freeflight-piloting.yaml`: FreeFlight's return home,
+    STOP RTH and LANDING buttons. FreeFlight has no take-off without a
+    SkyController.
+  - `tests/scenarios/demo-piloting.yaml`: GroundSdk demo through the fake
+    SkyController 2: take-off, return home, landing, take-off then
+    emergency.
+
+  FreeFlight shows altitude only with a GPS fix, and it shows the distance
+  from the phone. So `make freeflight` puts the emulator's location at the
+  scenarios' home (68 m shown, as computed).
 
 Update 2026-11-19: the SkyController 2 side is now validated with
 FreeFlight too, over the emulated USB accessory
@@ -228,34 +231,36 @@ side must open 4 and 5 itself to send on them.
   Done: ~360 RTP packets/s at ~1.5 Mbit/s, RTCP sender reports every ~5 s.
 - [x] **T2.2 Forward video into mux.** `fake-sc2` binds UDP
   `127.0.0.1:55004/55005` (`--video-port`), opens mux channels 4 and 5 for
-  each session and forwards datagrams once the app has sent
-  `VideoEnable=1` (answered with `VideoEnableChanged`); otherwise drops
-  them (counted). Done: demo HUD view plays the pattern with the SDK's HUD
-  on top (GPS position from the fake), clock advances 32.477 → 34.911 s
-  across two screenshots; app logs show `StreamDemuxerMux` started, SPS/PPS
-  found, `c2.goldfish.h264.decoder` created. One `pdraw_open_resp
-  err=-71 (Protocol error)` logged at start without visible effect: to
+  each session. It forwards datagrams once the app has sent
+  `VideoEnable=1` (answered with `VideoEnableChanged`). Before that it
+  drops them and counts them. Done: the demo HUD view plays the pattern
+  with the SDK's HUD on top (GPS position from the fake). The clock
+  advances 32.477 → 34.911 s across two screenshots. App logs show
+  `StreamDemuxerMux` started, SPS/PPS found, `c2.goldfish.h264.decoder`
+  created. One `pdraw_open_resp
+  err=-71 (Protocol error)` is logged at start with no visible effect: to
   investigate if it matters later. Screenshot
   `docs/screenshots/t2.2-hud-video.png`.
 - [x] **T2.3 Headset view.** Resolved 2026-11-18 (during M4). Root cause:
   GroundSdk's HMD shaders are `#version 300 es` but declare uniforms with
   `layout (location = N)`, which GLSL ES only allows from 3.10. Strict
   compilers (SwiftShader, ANGLE) fail to link them; every frame raised
-  `GL_INVALID_OPERATION` in `LensProjection.draw` (found with per-step
-  `glGetError` checks), so the view stayed black. Fixed by
+  `GL_INVALID_OPERATION` in `LensProjection.draw`, so the view stayed
+  black. Found with per-step `glGetError` checks. Fixed by
   `patches/packages/groundsdk-android/0001-hmd-glsl-es-300-uniform-locations.patch`
   (plain uniforms + `glGetUniformLocation`), applied by `make sdk-sync`.
   Lenient phone drivers may have hidden the bug; the fix makes it portable.
 - [x] **T2.4 Video e2e checks.** Runner step `expect_video` (`region`
-  as screen fractions, `min_contrast`, `min_change`, `interval`): two
-  screenshots `interval` apart, decoded by a dependency-free PNG decoder
-  (`src/png.ts`, Node zlib); passes when the region's luminance spread
-  (`lumaStats`) and changed-pixel fraction (`changedFraction`) reach the
-  thresholds; retries while the screen rotates (size change). Scenario
-  `tests/scenarios/demo-video.yaml` (HUD view, needs `make video`). Done:
-  passes with the camera running (contrast 73.8, change 79 %), fails with
-  it stopped (contrast 48.7 from the HUD graphics, change 0.00 %). 12 unit
-  tests. Left-right similarity for the headset view waits for T2.3.
+  as screen fractions, `min_contrast`, `min_change`, `interval`). It takes
+  two screenshots `interval` apart and decodes them with a dependency-free
+  PNG decoder (`src/png.ts`, Node zlib). It passes when the region's
+  luminance spread (`lumaStats`) and changed-pixel fraction
+  (`changedFraction`) reach the thresholds. It retries while the screen
+  rotates (size change). Scenario `tests/scenarios/demo-video.yaml` (HUD
+  view, needs `make video`). Done: it passes with the camera running
+  (contrast 73.8, change 79 %). It fails with the camera stopped
+  (contrast 48.7 from the HUD graphics, change 0.00 %). 12 unit tests.
+  Left-right similarity for the headset view waits for T2.3.
   Note: 79 % change on a mostly static pattern is more than the clock and
   noise patch explain (frame-to-frame encoder noise, or scaling); tighten
   if it ever hides a problem.
@@ -398,14 +403,18 @@ video, headset view). Demo-app scenarios run with
 
 - [x] **T4.5 Modes.** `HudModel` (all HUD data, pure Kotlin) fed by
   `HudBinder` from the SDK (now also attitude, compass heading, GPS
-  position, home from the return-home interface); `Hud` renders it in the
-  current `HudMode`: CLASSIC (the text readouts), MINIMAL (`MinimalHudView`:
-  arrow pointing home relative to the nose with the distance, battery;
-  in the top and bottom bands, so also clear of the video in the headset),
-  FIGHTER (`FighterHudView`: artificial horizon with a pitch ladder that
-  rolls and moves with the attitude around a fixed aircraft symbol, speed
-  tape on the left, altitude tape on the right, heading tape at the top
-  with a home marker and distance, battery, state and GPS at the bottom).
+  position, home from the return-home interface). `Hud` renders it in the
+  current `HudMode`:
+  - CLASSIC: the text readouts.
+  - MINIMAL (`MinimalHudView`): an arrow pointing home relative to the
+    nose, with the distance, and the battery. They sit in the top and
+    bottom bands, so they are also clear of the video in the headset.
+  - FIGHTER (`FighterHudView`): an artificial horizon with a pitch ladder
+    that rolls and moves with the attitude around a fixed aircraft
+    symbol. Speed tape on the left, altitude tape on the right, heading
+    tape at the top with a home marker and distance. Battery, state and
+    GPS at the bottom.
+
   Same views in the flight view and in both eyes of the headset, sized
   from the view. Geometry (distance, bearing, relative bearing) and tape
   arithmetic unit-tested. HOVERING shows as CIRCLING (a flying wing holds
@@ -451,11 +460,11 @@ scenario one run in three; now set only when it changes.
   mux session is closed and new ones refused for that long, like pulling
   the USB cable; GroundSdk's bridge retries every second).
 - [x] **T5.2 Link loss in the app.** HUD: LINK LOST (warning colour)
-  instead of the flying state while the drone is not connected, values
-  cleared to `--` by the SDK. Video: `withLiveStream` releases the stream
+  instead of the flying state while the drone is not connected. The SDK
+  clears the values to `--`. Video: `withLiveStream` releases the stream
   when the drone disconnects or its stream server goes away, and opens it
-  again when it is back (before, the picture froze on the last frame and
-  never resumed); the flight view hides its stream view meanwhile, since
+  again when it is back. Before, the picture froze on the last frame and
+  never resumed. The flight view hides its stream view meanwhile, since
   GsdkStreamView keeps the last frame. Low battery (20 % or less, drone
   and controller) in the warning colour. Check:
   `tests/scenarios/app-link-loss.yaml` (LINK LOST, blank video, telemetry
@@ -496,29 +505,38 @@ M5 done (2026-11-18): `make check` green with the six app scenarios.
   are tapped by position.
 
 - [x] **T6.3 The real Disco's features in the fake** (user request,
-  2026-11-19). From the Disco firmware 1.7.1 (commands its flight program
-  decodes and events it sends, default settings, flight controller
-  parameters) and FreeFlight Pro's use of them: settings, states, media,
-  calibrations, Wi-Fi, alerts, flight meter, flight plan states in
-  `fake-sc2/src/disco.c`; manual flight with the sticks, loiter button,
-  navigating return home (asked, link lost, critical battery), circular
-  landing, geofence, battery drain in the flight simulation; the same
-  through the simulator bridge (FBWB with RC overrides, circling settings
-  as ArduPlane parameters). `make fake-test` (in `make check`): protocol
-  tests with `disco-probe`. Fake mux socket without Nagle (AllStates
-  5.6 s to 63 ms). See `NOTES.md` section 22, including what is still
-  missing (flight plan files over FTP, media download, RC receiver).
+  2026-11-19). Sources: the Disco firmware 1.7.1 (commands its flight
+  program decodes and events it sends, default settings, flight
+  controller parameters) and FreeFlight Pro's use of them. Added:
+  - In `fake-sc2/src/disco.c`: settings, states, media, calibrations,
+    Wi-Fi, alerts, flight meter, flight plan states.
+  - In the flight simulation: manual flight with the sticks, loiter
+    button, navigating return home (asked, link lost, critical battery),
+    circular landing, geofence, battery drain.
+  - The same through the simulator bridge (FBWB with RC overrides,
+    circling settings as ArduPlane parameters).
+
+  `make fake-test` (in `make check`): protocol tests with `disco-probe`.
+  The fake mux socket runs without Nagle (AllStates 5.6 s to 63 ms). See
+  `NOTES.md` section 22, including what is still missing (flight plan
+  files over FTP, media download, RC receiver).
 
 - [x] **T6.4 FreeFlight, the controller's mapper, failures, map** (user
-  request, 2026-11-19). FreeFlight decompiled and driven through all its
-  screens over the emulated USB link: 34 commands, all handled but two the
-  real Disco ignores too. Fake SkyController 2 mapper (`sc2.c`: mappings,
-  grab, axes, sliders, access point, co-piloting), `fail` for the Disco's
-  failures, `unhandled`. App: warnings, moving map (mode and map button),
-  map tiles (OpenStreetMap, IGN photos, custom XYZ; offline cache and
-  download ahead), last GPS position kept, camera tilt (fake, simulator
-  view, HUD horizon), settings screen, headset HUD in the middle of the
-  video. Scenarios `app-failures`, `app-map`, `app-map-tiles`,
+  request, 2026-11-19). FreeFlight was decompiled and driven through all
+  its screens over the emulated USB link: 34 commands, all handled except
+  two that the real Disco ignores too. Fake: SkyController 2 mapper
+  (`sc2.c`: mappings, grab, axes, sliders, access point, co-piloting),
+  `fail` for the Disco's failures, `unhandled`. App:
+  - warnings;
+  - moving map (mode and map button);
+  - map tiles (OpenStreetMap, IGN photos, custom XYZ), with an offline
+    cache and download ahead;
+  - last GPS position kept;
+  - camera tilt (fake, simulator view, HUD horizon);
+  - settings screen;
+  - headset HUD in the middle of the video.
+
+  Scenarios `app-failures`, `app-map`, `app-map-tiles`,
   `app-camera-tilt`; probes `sc2-mapper`, `disco-failures`. See
   `NOTES.md` section 23 (including the USB link's latency with
   FreeFlight).
@@ -584,36 +602,43 @@ From `NOTES.md` section 29 (ranked risks) and section 28 (measurements).
 
 - [x] **T8.1 SDK USB permission crash.** Done (`NOTES.md` section 30):
   patch 0003, scenario `usb-permission.yaml` in `make check-usb`. `ArsdkUsbMuxBackendController.
-  requestRcPermission` registers its receiver without
-  `RECEIVER_NOT_EXPORTED` (SecurityException on Android 14 and later with
-  target 35; seen in the emulator) and builds its PendingIntent without a
-  mutability flag (IllegalArgumentException from target 31). Reached when
-  the controller is plugged in and the app lacks the permission (launched
-  from the launcher, chooser dismissed, FreeFlight picked once). Patch
-  `patches/packages/groundsdk-android/0003`, a scenario starting the app
-  before the permission on `emu-usb`, and a search of the AARs for other
-  receivers and PendingIntents.
+  requestRcPermission` has two bugs:
+  - It registers its receiver without `RECEIVER_NOT_EXPORTED`. This
+    throws a SecurityException on Android 14 and later with target 35
+    (seen in the emulator).
+  - It builds its PendingIntent without a mutability flag. This throws an
+    IllegalArgumentException from target 31.
+
+  The code runs when the controller is plugged in and the app lacks the
+  permission: launched from the launcher, chooser dismissed, or
+  FreeFlight picked once. Work: patch
+  `patches/packages/groundsdk-android/0003`, a scenario that starts the
+  app before the permission on `emu-usb`, and a search of the AARs for
+  other receivers and PendingIntents.
 - [x] **T8.2 Frozen video watchdog.** Done (section 30): patch 0004
-  (frames rendered counted), `VideoWatchdog`, `app-video-frozen.yaml`. Not
-  recovered: a camera stream restart (timestamps back), only a new
-  connection; the warning shows. No new frame for about 500 ms: a
-  loud HUD alert, then restart the stream. Covers a camera stream restart
-  (timestamps going back freeze pdraw for good, both apps, section 28),
-  the `app-unplug` flake and decoder stalls.
-- [x] **T8.3 Safe button grabs.** Done (section 30): `ButtonSafety`; the
-  release of grabs when the app dies stays for the bench. Read the controller's mapping before
-  grabbing B, A and settings; never grab a button mapped to a flight
-  action; check grabs are released when the app dies (bench).
-- [x] **T8.4 Telemetry delay.** Done (section 30): SDK 11 to 94 ms, HUD
-  renders coalesced (median 155 to 266 ms to the screen, was 381 to 589);
-  acknowledged telemetry no longer flooded by the simulator. 0.2 to 0.8 s from the fake to our HUD
-  (FreeFlight 0.2 to 0.8 s too), mostly phone side: timestamps in the SDK
-  path (mux read, arsdk decode, Java callback, HUD draw) to find where.
-- [ ] **T8.5 Headset view safety.** Partly (section 30): the camera
-  recentres when head tracking stops. Recentre the camera when head
-  tracking stops; head tracking off by default for the first flights;
-  phone temperature and battery soak test (30 minutes, `dumpsys
-  thermalservice`).
+  (counts frames rendered), `VideoWatchdog`, `app-video-frozen.yaml`.
+  When no new frame comes for about 500 ms, the HUD shows a loud alert,
+  then the stream restarts. This covers a camera stream restart, the
+  `app-unplug` flake and decoder stalls. In a camera stream restart the
+  timestamps go back, and that freezes pdraw for good in both apps
+  (section 28). This case is not recovered: only a new connection fixes
+  it, and the warning shows.
+- [x] **T8.3 Safe button grabs.** Done (section 30): `ButtonSafety`.
+  Read the controller's mapping before grabbing B, A and settings. Never
+  grab a button mapped to a flight action. Check that grabs are released
+  when the app dies: this check stays for the bench.
+- [x] **T8.4 Telemetry delay.** Measured: 0.2 to 0.8 s from the fake to
+  our HUD (FreeFlight 0.2 to 0.8 s too), mostly on the phone side. Plan:
+  timestamps along the SDK path (mux read, arsdk decode, Java callback,
+  HUD draw) to find where. Done (section 30): SDK 11 to 94 ms. HUD
+  renders are coalesced: median 155 to 266 ms to the screen, was 381 to
+  589. The simulator no longer floods acknowledged telemetry.
+- [ ] **T8.5 Headset view safety.** Partly done (section 30): the camera
+  recentres when head tracking stops. The task:
+  - Recentre the camera when head tracking stops.
+  - Head tracking off by default for the first flights.
+  - Phone temperature and battery soak test (30 minutes, `dumpsys
+    thermalservice`).
 - [ ] **T8.6 Bench session** (propellers off), then the first flight, as
   listed in `NOTES.md` section 29; the full list with what was built
   since is `docs/BENCH.md`.
@@ -622,21 +647,21 @@ From `NOTES.md` section 29 (ranked risks) and section 28 (measurements).
   bridge detects impacts and slides to a stop: MOTOR CUT OUT, LANDED; a
   hard impact loses the link (LINK LOST, last position shown). `make
   sim-crash` for a nose-in crash.
-- [x] **T8.9 Headset decoder stall.** Found and mitigated (section 30):
-  the GL thread blocked in eglSwapBuffers under UI dumps; the runner
-  dumps less, the app recreates the screen. `app-unplug` still fails
-  about once in six. Was: After about 4 minutes of
-  `app-lens.yaml` the decoder stalls in the headset view (its output
-  buffers all held) and restarts don't recover it there (`NOTES.md`
-  section 30); the scenario fails since the watchdog. Find what holds the
-  frames (HMD rendering path), check on a phone.
+- [x] **T8.9 Headset decoder stall.** Found and mitigated (section 30).
+  The GL thread blocked in eglSwapBuffers under UI dumps. Now the runner
+  dumps less and the app recreates the screen. `app-unplug` still fails
+  about once in six. The original report: after about 4 minutes of
+  `app-lens.yaml`, the decoder stalls in the headset view, with all its
+  output buffers held. Restarts don't recover it there (`NOTES.md`
+  section 30). The scenario fails since the watchdog. Task: find what
+  holds the frames (HMD rendering path), and check on a phone.
 - [ ] **T8.8 A traditional RC transmitter** (user request, 2026-11-20;
-  `NOTES.md` section 31). Steps 1 to 4 done (fake, SDK patch 0005, the RC
-  transmitter screen, the HUD's RADIO ON and RADIO LOST, `app-rc.yaml`,
-  `disco-rc.probe`); left: the bench (step 5): pilot the Disco with a hobby radio (S.BUS or
-  SUMD receiver on the C.H.U.C.K.), set up from our app, while the app
-  keeps the video and HUD through the SkyController 2 (or the phone's
-  Wi-Fi). Steps:
+  `NOTES.md` section 31). Goal: pilot the Disco with a hobby radio (S.BUS
+  or SUMD receiver on the C.H.U.C.K.), set up from our app. The app keeps
+  the video and HUD through the SkyController 2 (or the phone's Wi-Fi).
+  Steps 1 to 4 are done: fake, SDK patch 0005, the RC transmitter screen,
+  the HUD's RADIO ON and RADIO LOST, `app-rc.yaml`, `disco-rc.probe`.
+  Left: the bench (step 5). Steps:
   1. Fake: the Disco's `Rc` feature (receiver state and protocol, enable
      only when landed, channel monitoring, neutral and min/max calibration
      per action, inversion, supported actions), channels driven from the
@@ -663,13 +688,13 @@ From `NOTES.md` section 29 (ranked risks) and section 28 (measurements).
 - [ ] **T8.10 The real SkyController 2 flying the simulator** (user
   request, 2026-12-12; `NOTES.md` section 43). Built: the PC plays the
   Disco's Wi-Fi with the known Disco's SSID, serial and beacon element
-  (`make disco-scan`, `make real-sc2`), fake-sc2 as that Disco on
+  (`make disco-scan`, `make real-sc2`). fake-sc2 acts as that Disco on
   192.168.42.1, checked with Parrot's example controller. Left: the try
-  with the real controller (video, sticks into SITL, which states `mppd`
-  waits for). Then (section 44): `make real-sc2` plays a Disco of its own
-  by default, paired from the app's new screen, Settings, Discos the
-  controller sees (GroundSdk's DroneFinder); fake-sc2 answers the drone
-  manager (`drone_add`), with a probe and an e2e scenario.
+  with the real controller (video, sticks into SITL, and which states
+  `mppd` waits for). Then (section 44): by default `make real-sc2` plays
+  a Disco of its own. It is paired from the app's new screen, Settings,
+  Discos the controller sees (GroundSdk's DroneFinder). fake-sc2 answers
+  the drone manager (`drone_add`), with a probe and an e2e scenario.
 
 ## M9. What FreeFlight lacks (user request, 2026-11-21)
 
@@ -698,12 +723,12 @@ From `NOTES.md` section 40 (web research) and the user's go-ahead.
   HUD; browse, download (progress, cancel), delete; free space checked.
 - [x] **T9.7 Wind estimate and battery to get home** on the HUD.
 - [x] **T9.8 Flight plan editor** (free): waypoints on the offline map,
-  MAVLink file upload, start/pause/stop; fake and SITL scenarios. Drawn
-  without a Disco too, centred like the Map screen (this phone, typed
-  coordinates, last fix; one shared centre).
-  Plan library, QGroundControl `.plan` export, waypoint
+  MAVLink file upload, start/pause/stop; fake and SITL scenarios. Plans
+  can be drawn without a Disco too. The editor is centred like the Map
+  screen (this phone, typed coordinates, or last fix), with one shared
+  centre. Also: plan library, QGroundControl `.plan` export, waypoint
   actions from the Disco firmware (speed, circling, video, photos),
-  link-loss behaviour, start check against the Disco's position
+  link-loss behaviour, and a start check against the Disco's position
   (NOTES.md section 42).
   Left: the SITL route (the bridge turning the plan into an ArduPilot
   mission), and the bench check of the Disco's take-off item.
