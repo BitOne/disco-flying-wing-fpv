@@ -3082,6 +3082,10 @@ First try of `make real-sc2` with the real SkyController 2 and app 0.4.0.
   request for `DISCO-56E093` by name on channel 10 every 1.5 seconds,
   plus a full scan about every 20 seconds. The PC answers each probe,
   and the controller acknowledges each answer.
+- An Android phone joins the open DISCO-56E093 from its Wi-Fi settings:
+  open auth, association, then a DHCP lease (192.168.42.44). So our
+  access point accepts a normal station, and the cause is on the
+  controller's side.
 
 ### What fails
 
@@ -3103,9 +3107,12 @@ Each for about 2 minutes with the controller on and paired:
 | none | on | 40 ms | on |
 | none | on | 20 ms | off (beacons only) |
 
+Also `AP_RATES=ofdm` (6 to 54 Mbps, 6 Mbps basic, no 802.11b rates):
+about 5 minutes of probes, no auth.
+
 `wifi-ap.sh` takes these from the Disco env file: `DISCO_COUNTRY`
 (unset: no country element, as before), `AP_HT`, `AP_BEACON_INT`,
-`AP_PROBE_RESP`, and `AP_RATES=ofdm` (not tried yet).
+`AP_PROBE_RESP` and `AP_RATES`.
 
 Also tried: the access point on an address derived from the PC card's
 own (`be:f1:05:95:db:f2`), in case the card dropped frames sent to
@@ -3188,14 +3195,33 @@ controller's log: `bcm_network: SET_SSID 0 1` and, at debug level,
 The full model, with addresses, is in `/var/tmp/sc2elf/LOGIC.md`
 (outside the repo).
 
+### Reading the controller's log
+
+The reject reason is only in the controller's ulog. What its firmware
+(update PLF) offers to read it, without installing anything:
+
+- `usr/bin/adbd` is there, built for USB functionfs
+  (`/dev/usb-ffs/adb`) or a TCP port (`service.adb.tcp.port`). Nothing in
+  the update starts it, and `ro.debuggable` gates the debug console. The
+  only USB gadget module is `g_aea`, an Apple accessory serial link. So a
+  PC on the USB port most likely sees no adb. The base rc files
+  (`boxinit.dragonbase.rc`) are not in the update, so this is not certain.
+- `ulogcatd` keeps a persistent log in `/update/log` (2 x 16 MB). It is
+  not under the FTP root.
+- `macgyverd` writes crash and "generic" reports to
+  `/var/lib/ftp/internal_000/Debug/crash_reports`, each with
+  `ulogcat.txt.gz` and `klog.txt.gz`. busybox `ftpd` serves that folder,
+  and GroundSdk's `FtpReportDownloader` fetches it from the controller.
+  Our app sets `gsdk_crash_report_enabled` to false. A report only
+  appears after a crash, a kernel oops or a Wi-Fi watchdog
+  (`broadcom-report`), not after a rejected join.
+
 ### Next
 
-- A phone joins the open DISCO-56E093. If it works, our access point is
-  fine and the cause is on the controller's side.
 - Record a real Disco's beacon and probe response on its channel and
   compare them byte by byte with ours. The real Disco probably runs the
   same `netmon_bcm_restart`, which sets 6 Mbps as its only basic rate
-  plus MCS 0 to 7: `AP_RATES=ofdm` comes close to that.
+  plus MCS 0 to 7. `AP_RATES=ofdm` comes close to that and did not help.
 
 ## Sources
 
