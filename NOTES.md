@@ -3067,6 +3067,87 @@ SkyController 2 sends to a Disco and what the app exchanges with it.
 
 Released as 0.4.0, with the pairing screen of section 44.
 
+## 46. The real controller does not join the PC's Disco (2026-12-12)
+
+First try of `make real-sc2` with the real SkyController 2 and app 0.4.0.
+
+### What works
+
+- The controller lists the PC's Disco (DISCO-56E093, serial
+  PI040409FAKE56E093, "new", -60 dBm). So it reads the beacon element.
+- The app's `Drone_manager.Connect` is accepted. The controller answers
+  `Connection_state` CONNECTING, and lists the Disco as Active and
+  Visible.
+- The controller's address is `a0:14:3d:c6:a7:15`. It sends a probe
+  request for `DISCO-56E093` by name on channel 10 every 1.5 seconds,
+  plus a full scan about every 20 seconds. The PC answers each probe,
+  and the controller acknowledges each answer.
+
+### What fails
+
+- The controller never sends an authentication frame. It stays in
+  CONNECTING (seen for more than 10 minutes).
+- Its driver plugin (`bcmdriver.so`, bcm43602) gives no reason in the
+  strings: `bcm_network: set network`, `SCAN_COMPLETE`, `SET_SSID`.
+
+### Tried, no change
+
+Each for about 2 minutes with the controller on and paired:
+
+| Country element | 802.11n and WMM | Beacon interval | Probe responses |
+|---|---|---|---|
+| US | on | 100 ms | on |
+| FR | on | 100 ms | on |
+| none | on | 100 ms | on |
+| none | off | 100 ms | on |
+| none | on | 40 ms | on |
+| none | on | 20 ms | off (beacons only) |
+
+`wifi-ap.sh` takes these from the Disco env file: `DISCO_COUNTRY`
+(unset: no country element, as before), `AP_HT`, `AP_BEACON_INT`,
+`AP_PROBE_RESP`.
+
+### How it was seen
+
+- hostapd runs with `-d`: every frame received is in `out/wifi-ap.log`.
+- A monitor interface next to the access point (`iw phy phy0 interface
+  add ... type monitor`) captures the controller's frames. Monitor
+  interfaces don't count in the card's interface limits.
+- Each join attempt is one directed probe, then nothing until the next
+  attempt 1.5 seconds later.
+
+### The controller's join path (firmware, static analysis)
+
+- mppd matches the drone by serial in a fresh scan result, and copies
+  its SSID, BSSID, channel and security into the connect request. Open:
+  security 0. It retries 1 second after each failure. After 10 failures
+  it runs a full scan. This gives the 1.5 s and 20 s rhythm seen.
+- wifid passes the request on. bcmdriver restarts the radio and calls
+  `netmon_infra_join(ssid, bssid, chanspec 0x100a)`: an active join
+  scan, 10 probes, 200 ms, on channel 10 only.
+- mppd's checks on the beacon element: data longer than 3 bytes, model
+  0x0901, 0x090C, 0x090E or 0x0916. Ours passes. No check of the BSSID
+  against the serial.
+- wl.ko stops the join scan at the first matching BSS. One probe per
+  attempt means it found us. So the drop is in `wlc_join_attempt` or
+  later, before the authentication frame.
+- For an open access point on 2.4 GHz, the checks there are: chanspec
+  valid and in the join list, BSSID not the controller's own, no MAC
+  filter, privacy bit clear, common rates. On paper we pass all of
+  them. The channel and regulatory checks only run for IBSS or with
+  802.11h on.
+- The controller's own reason (a `WLC_E_PRUNE` reason or the `SET_SSID`
+  status) goes to its log ("bcm_evt: %d status %d reason %d"), which we
+  can't read.
+
+The disassembly is in `/var/tmp/sc2elf/` (outside the repo).
+
+### Next
+
+- Record a real Disco's beacon, probe response and its join with the
+  controller, on the Disco's channel, then compare the elements byte by
+  byte with ours.
+
 ## Sources
 
 - Disco firmware 1.7.1: https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf

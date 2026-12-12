@@ -121,7 +121,10 @@ cleanup() {
 	echo "access point $AP_IFACE removed"
 }
 
-# Starts the access point and runs hostapd until stopped.
+# Starts the access point and runs hostapd until stopped, with its debug
+# log. For tests, the env file can set DISCO_COUNTRY (a country element),
+# AP_HT=0 (no 802.11n and WMM), AP_BEACON_INT (ms) and AP_PROBE_RESP=0
+# (beacons only).
 ap() {
 	local iface freq channel hw_mode
 	: "${DISCO_SSID:?DISCO_SSID missing (make disco-scan)}"
@@ -146,9 +149,15 @@ ap() {
 		echo "ssid=$DISCO_SSID"
 		echo "hw_mode=$hw_mode"
 		echo "channel=$channel"
-		echo "ieee80211n=1"
-		echo "wmm_enabled=1"
+		echo "ieee80211n=${AP_HT:-1}"
+		echo "wmm_enabled=${AP_HT:-1}"
 		echo "auth_algs=1"
+		echo "beacon_int=${AP_BEACON_INT:-100}"
+		echo "send_probe_response=${AP_PROBE_RESP:-1}"
+		if [ -n "${DISCO_COUNTRY:-}" ]; then
+			echo "country_code=$DISCO_COUNTRY"
+			echo "ieee80211d=1"
+		fi
 		echo "vendor_elements=$(beacon_element "$DISCO_SERIAL")"
 		if [ -n "${DISCO_KEY:-}" ]; then
 			echo "wpa=2"
@@ -158,7 +167,7 @@ ap() {
 		fi
 	} > $RUN_DIR/hostapd.conf
 	echo "access point $AP_IFACE, channel $channel: ssid \"$DISCO_SSID\", serial $DISCO_SERIAL, ${DISCO_BSSID:-own address}, ${DISCO_KEY:+wpa2}${DISCO_KEY:-open}"
-	hostapd $RUN_DIR/hostapd.conf &
+	hostapd -d $RUN_DIR/hostapd.conf &
 	local hostapd_pid=$!
 	for _ in $(seq 1 20); do
 		ip link show "$AP_IFACE" | grep -q "state UP" && break
