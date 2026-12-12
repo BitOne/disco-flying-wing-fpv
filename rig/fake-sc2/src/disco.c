@@ -67,8 +67,8 @@ ULOG_DECLARE_TAG(disco);
 #define PITOT_MS               3000  /* pitot calibration */
 
 /* Identity: fake values, in the formats a Disco reports. */
-#define SERIAL_HIGH       "PI0404"
-#define SERIAL_LOW        "16FAKE0001"
+#define SERIAL_DEFAULT    "PI040416FAKE0001"
+#define SERIAL_HIGH_LEN   6
 #define CPU_ID            "fake00c0ffee0123"
 /* GroundSdk parses "major.minor.type.count" (AnafiMotors) and crashes on
  * fewer fields; the Disco has one motor */
@@ -330,8 +330,13 @@ void disco_send_settings(struct disco *d)
 	if (d->itf == NULL)
 		return;
 	SEND(arsdk_cmd_send_Common_SettingsState_ProductNameChanged(ITF, s->name));
-	SEND(arsdk_cmd_send_Common_SettingsState_ProductSerialHighChanged(ITF, SERIAL_HIGH));
-	SEND(arsdk_cmd_send_Common_SettingsState_ProductSerialLowChanged(ITF, SERIAL_LOW));
+	{
+		char high[SERIAL_HIGH_LEN + 1];
+		snprintf(high, sizeof(high), "%s", d->serial);
+		SEND(arsdk_cmd_send_Common_SettingsState_ProductSerialHighChanged(ITF, high));
+		SEND(arsdk_cmd_send_Common_SettingsState_ProductSerialLowChanged(ITF,
+				strlen(d->serial) > SERIAL_HIGH_LEN ? d->serial + SERIAL_HIGH_LEN : ""));
+	}
 	SEND(arsdk_cmd_send_Common_SettingsState_CountryChanged(ITF, s->country));
 	SEND(arsdk_cmd_send_Common_SettingsState_AutoCountryChanged(ITF, s->auto_country));
 	SEND(arsdk_cmd_send_Common_WifiSettingsState_OutdoorSettingsChanged(ITF, s->outdoor));
@@ -1530,6 +1535,7 @@ void disco_init(struct disco *d, struct pomp_loop *loop, const char *name)
 	memset(d, 0, sizeof(*d));
 	d->loop = loop;
 	snprintf(d->software, sizeof(d->software), "1.7.1");
+	disco_set_serial(d, SERIAL_DEFAULT);
 	disco_reset_settings(&d->s, name);
 	d->pilot_lat = d->pilot_lon = 500.0;
 	d->alert = ARSDK_ARDRONE3_PILOTINGSTATE_ALERTSTATECHANGED_STATE_NONE;
@@ -1539,6 +1545,11 @@ void disco_init(struct disco *d, struct pomp_loop *loop, const char *name)
 	d->picture_timer = pomp_timer_new(loop, &picture_done, d);
 	d->calib_timer = pomp_timer_new(loop, &calib_tick, d);
 	d->cam_timer = pomp_timer_new(loop, &camera_tick, d);
+}
+
+void disco_set_serial(struct disco *d, const char *serial)
+{
+	snprintf(d->serial, sizeof(d->serial), "%s", serial);
 }
 
 void disco_clear(struct disco *d)

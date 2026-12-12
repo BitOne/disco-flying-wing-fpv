@@ -127,6 +127,42 @@ phone's address only. Open the app: it connects to the
 fake controller over Wi-Fi, video included (the mux carries it). Rebuild
 with plain `make app` for the emulator (10.0.2.2).
 
+### With your real SkyController 2, flying the simulator
+
+The PC plays a Disco's Wi-Fi: the controller connects to it as to a
+Disco, its sticks fly the simulated Disco, and the phone on the
+controller's USB shows the simulator's video and HUD, exactly as in the
+field (`NOTES.md` sections 43 and 44). Nothing is installed on the
+controller.
+
+```sh
+make real-sc2        # the PC as a Disco of its own, DISCO-xxxxxx
+make sim             # or make video for the test pattern
+```
+
+Then switch the controller on, plug the phone, open the app. The first
+time, pair the controller with the PC's Disco: Settings, Discos the
+controller sees, tap it, Connect. The controller then joins it by itself
+each time. `make real-sc2-stop` (or `make stop`) ends it. To go back to
+your Disco, switch it on and pick it on the same screen.
+
+- The PC's Disco is generated once into `out/fake-disco.env` (name,
+  serial, address) and kept, so the controller knows it next time. Your
+  real Disco can stay on.
+- Without pairing: `make disco-scan` once, with your real Disco on near
+  the PC, reads its name and serial from its Wi-Fi beacon into
+  `out/real-disco.env`; then `make real-sc2 DISCO=real` with the real
+  Disco off. The controller joins it as your Disco.
+- The PC's Wi-Fi card runs the access point next to its own connection,
+  on the same channel, and here only on 2.4 GHz: a connection on 5 GHz is
+  moved to the network's 2.4 GHz access point for the session, and back
+  with `make real-sc2-stop`. The router must offer 2.4 GHz.
+- Like the Disco, the access point is open (no password), unless your
+  Disco has one: `make real-sc2 DISCO_KEY=...`. The fake Disco also
+  answers on the PC's other networks (TCP 44444): use it on a network you
+  trust, and only while testing.
+- `WIFI_IFACE=...` picks the Wi-Fi card when the PC has several.
+
 ## Measurements and other tools
 
 - `make latency LATENCY_PKG=io.github.bitone.discofpv`: glass-to-glass

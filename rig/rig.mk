@@ -93,6 +93,71 @@ video: video-image ## Start the fake camera (container disco-fpv-video); VIDEO_E
 video-stop: ## Stop the fake camera
 	docker rm -f $(VIDEO_NAME) >/dev/null 2>&1 || true
 
+# A real SkyController 2 flying the simulated Disco (NOTES.md sections 43
+# and 44): the PC plays a Disco's Wi-Fi (rig/docker/wifi-ap) and fake-sc2
+# runs as that Disco (--disco) on 192.168.42.1. The phone stays on the
+# controller's USB. DISCO=fake (default): a Disco of its own, generated
+# once into out/fake-disco.env, paired from the app (Settings, Discos the
+# controller sees); the real Disco can stay on. DISCO=real: the SSID and
+# serial of the Disco the controller knows, read once from its beacon
+# (make disco-scan, the real Disco on), no pairing; the real Disco off.
+WIFI_AP_IMAGE := disco-fpv/wifi-ap:1
+WIFI_AP_NAME  := disco-fpv-wifi-ap
+WIFI_AP_IFACE := discoap
+REAL_DISCO    := $(OUT)/real-disco.env
+FAKE_DISCO    := $(OUT)/fake-disco.env
+DISCO         ?= fake
+DISCO_ENV     := $(if $(filter real,$(DISCO)),$(REAL_DISCO),$(FAKE_DISCO))
+WIFI_BAND_STATE := $(OUT)/wifi-band.saved
+WIFI_IFACE    ?=
+DISCO_KEY     ?=
+WIFI_AP_RUN   := docker run --network host --cap-add NET_ADMIN --cap-add NET_RAW \
+	-e WIFI_IFACE=$(WIFI_IFACE) -e AP_IFACE=$(WIFI_AP_IFACE)
+
+.PHONY: wifi-ap-image
+wifi-ap-image: ## Build the Docker image playing the Disco's Wi-Fi (hostapd, dnsmasq)
+	docker build -t $(WIFI_AP_IMAGE) rig/docker/wifi-ap
+
+.PHONY: disco-scan
+disco-scan: wifi-ap-image ## Read the real Disco's SSID and serial from its beacon into out/real-disco.env (the Disco on)
+	@mkdir -p $(OUT)
+	$(WIFI_AP_RUN) --rm $(WIFI_AP_IMAGE) scan > $(REAL_DISCO).part
+	mv $(REAL_DISCO).part $(REAL_DISCO)
+	@cat $(REAL_DISCO)
+
+$(FAKE_DISCO):
+	@mkdir -p $(OUT)
+	@id=$$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n'); ID=$$(echo $$id | tr a-f A-F); \
+	printf 'DISCO_SSID=DISCO-%s\nDISCO_SERIAL=PI040409FAKE%s\nDISCO_BSSID=a0:14:3d:%s\nDISCO_SECURITY=open\n' \
+		$$ID $$ID $$(echo $$id | sed 's/../&:/g; s/:$$//') > $@
+	@echo "generated $@:"; cat $@
+
+.PHONY: real-sc2
+real-sc2: wifi-ap-image fake-build $(if $(filter real,$(DISCO)),,$(FAKE_DISCO)) ## The PC as a Disco for a real SkyController 2 (DISCO=fake, or real after make disco-scan); then make sim
+	@test -f $(DISCO_ENV) || { echo "no $(DISCO_ENV): make disco-scan with the real Disco on" >&2; exit 1; }
+	$(MAKE) --no-print-directory fake-stop real-sc2-stop
+	@mkdir -p $(FAKE_FS)
+	WIFI_IFACE=$(WIFI_IFACE) DISCO_KEY=$(DISCO_KEY) rig/scripts/real-sc2-wifi.sh start \
+		$(WIFI_AP_IMAGE) $(WIFI_AP_NAME) $(WIFI_AP_IFACE) $(DISCO_ENV) $(WIFI_BAND_STATE)
+	docker run -d --name $(FTP_NAME) --network host \
+		-v "$(ROOT)/rig/disco-ftp":/f:ro -v "$(FAKE_FS)":/fs -w /f $(NODE_IMAGE) \
+		node src/main.ts --root /fs --host 192.168.42.1 >/dev/null
+	. $(DISCO_ENV) && docker run -d --name $(FAKE_NAME) --network host \
+		-v "$(ROOT)":/work -e LD_LIBRARY_PATH=$(FAKE_LIB_DIR) \
+		-e ULOG_LEVEL=D -e ULOG_STDERR=y $(FAKE_ENV) $(SDK_IMAGE) \
+		$(FAKE_BIN_DIR)/fake-sc2 --disco --publisher-net --name "$$DISCO_SSID" --serial "$$DISCO_SERIAL" \
+		--video-bind 127.0.0.1 --fs /work/out/disco-fs $(FAKE_ARGS) >/dev/null
+	@sleep 1; docker ps --format '{{.Names}}' | grep -qx $(FAKE_NAME) \
+		|| { docker logs $(FAKE_NAME); exit 1; }
+	@. $(DISCO_ENV) && echo "fake Disco $$DISCO_SSID on 192.168.42.1; now make sim (or make video), then switch the controller on" \
+		&& { [ "$(DISCO)" = real ] || echo "first time: pair it in the app, Settings, Discos the controller sees"; }
+
+.PHONY: real-sc2-stop
+real-sc2-stop: ## Stop the PC's Disco Wi-Fi (interface removed, the PC's connection back to its band)
+	@mkdir -p $(OUT)
+	-@docker inspect $(WIFI_AP_NAME) >/dev/null 2>&1 && docker logs $(WIFI_AP_NAME) > $(OUT)/wifi-ap.log 2>&1
+	rig/scripts/real-sc2-wifi.sh stop $(WIFI_AP_NAME) $(WIFI_BAND_STATE)
+
 EMU_IMAGE := disco-fpv/emulator:1
 EMU_NAME  := disco-fpv-emu
 ADB       := docker exec $(EMU_NAME) adb -s emulator-5554

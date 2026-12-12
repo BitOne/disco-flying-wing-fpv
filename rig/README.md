@@ -32,6 +32,7 @@ against the rig are in `../tests/`.
     make sim                         # a simulated Disco instead of the test pattern (after make fake)
     make sim SIM_ENGINE=gazebo; make sim-view   # Gazebo, and the line-of-sight view
     make emu-usb                     # the emulator with the real USB accessory path
+    make real-sc2                    # the PC as a Disco for your real SkyController 2 (pair it in the app)
     make stop                        # everything down
 
 The fake Disco's settings, states and flight are modelled on the Disco's

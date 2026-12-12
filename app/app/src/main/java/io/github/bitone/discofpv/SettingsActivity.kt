@@ -34,6 +34,9 @@ class SettingsActivity : Activity() {
             LastFixStore(this).clear()
             findViewById<TextView>(R.id.setting_last_fix_value).text = getString(R.string.last_fix_none)
         }
+        findViewById<Button>(R.id.setting_controller_drones).setOnClickListener {
+            startActivity(Intent(this, ControllerDronesActivity::class.java))
+        }
         findViewById<Button>(R.id.setting_forget_wifi).setOnClickListener {
             TrustedDrones(this).clear()
             showTrusted()

@@ -58,6 +58,7 @@ struct disco {
 	/* Wi-Fi: the factory country (the firmware's /factory/country_setting.txt;
 	 * CA, IL, US lock the automatic choice), and a restart to apply a change */
 	char       factory_country[3];
+	char       serial[33];
 	char       software[16];        /* firmware version, "1.7.1" */
 
 	/* the Disco's files (shared with rig/disco-ftp): media written there,
@@ -139,6 +140,11 @@ enum {
 enum { DISCO_FP_NONE, DISCO_FP_START, DISCO_FP_PAUSE, DISCO_FP_STOP };
 
 void disco_init(struct disco *d, struct pomp_loop *loop, const char *name);
+/**
+ * Sets the serial number the Disco reports (ProductSerialHigh, its first
+ * 6 characters, and ProductSerialLow, the rest), as in its beacon.
+ */
+void disco_set_serial(struct disco *d, const char *serial);
 /* where the Disco's files go (rig/disco-ftp's root) and the sample media */
 void disco_set_fs(struct disco *d, const char *fs, const char *samples);
 /* a firmware update uploaded (<fs>/update/disco_update.plf): its version

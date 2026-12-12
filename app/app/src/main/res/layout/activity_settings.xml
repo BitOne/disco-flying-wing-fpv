@@ -58,5 +58,13 @@
             style="@style/Section"
             android:text="@string/section_wifi" />
         <Button android:id="@+id/setting_forget_wifi" style="@style/SettingRow" />
+
+        <TextView
+            style="@style/Section"
+            android:text="@string/section_controller_link" />
+        <Button
+            android:id="@+id/setting_controller_drones"
+            style="@style/SettingRow"
+            android:text="@string/controller_drones_title" />
     </LinearLayout>
 </ScrollView>

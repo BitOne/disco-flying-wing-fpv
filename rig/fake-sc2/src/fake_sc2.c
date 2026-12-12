@@ -84,6 +84,17 @@ struct telemetry {
 /* control socket clients at once (tests, simulator bridge, a shell) */
 #define CTRL_MAX_CLIENTS 4
 
+#define MAX_SEEN_DRONES 8
+
+/** fake-sc2: another Disco in the controller's range (ctrl drone_add). */
+struct seen_drone {
+	char   serial[33];
+	char   name[33];
+	int    secured;
+	int    known;
+	int8_t rssi;
+};
+
 struct app {
 	int                          stopped;
 	enum arsdk_backend_type      backend_type;
@@ -117,6 +128,12 @@ struct app {
 	int drone_link_lost;
 
 	struct {
+		struct seen_drone list[MAX_SEEN_DRONES];
+		int               count;
+		struct pomp_timer *timer;
+	} seen;
+
+	struct {
 		const char        *filepath;
 		FILE              *file;
 		struct pomp_timer *timer;
@@ -142,6 +159,8 @@ struct app {
 		int               rtp_fd;
 		int               rtcp_fd;
 		uint16_t          port;      /* RTP; RTCP is port + 1 */
+		in_addr_t         bind_addr;
+		int               bind_set;
 		int               enabled;   /* app sent VideoEnable=1 */
 		int               channels;  /* mux channels opened */
 		unsigned long     rtp_packets;
@@ -312,7 +331,13 @@ static void link_quality(struct arsdk_cmd_itf *itf,
 #define FAKE_SC2_SOFTWARE   "1.0.9"
 #define FAKE_SC2_HARDWARE   "1.0"
 #define FAKE_DRONE_HARDWARE "1.0"
+
+/** The Disco's name and serial (--name, --serial). */
+static const char *s_name = FAKE_DRONE_NAME;
+static const char *s_serial;
+
 #define REBOOT_MS           15000
+#define SWITCH_MS           2000
 /* a flight plan waypoint counts as reached within this distance (m) */
 #define FP_ACCEPT_M          30.0
 /* a Wi-Fi country or outdoor change: the firmware takes the radio down and
@@ -350,6 +375,152 @@ static void send_drone_link(struct app *app)
 			ARSDK_SKYCTRL_DEVICESTATE_CONNEXIONCHANGED_STATUS_NOTCONNECTED :
 			ARSDK_SKYCTRL_DEVICESTATE_CONNEXIONCHANGED_STATUS_CONNECTED,
 			app->disco.s.name, FAKE_DRONE_PRODUCT));
+}
+
+/** fake-sc2: the index of a Disco in range by its serial, or -1. */
+static int seen_find(const struct app *app, const char *serial)
+{
+	int i;
+	for (i = 0; i < app->seen.count; i++) {
+		if (strcmp(app->seen.list[i].serial, serial) == 0)
+			return i;
+	}
+	return -1;
+}
+
+/**
+ * fake-sc2: puts another Disco in range, or updates one listed, as new
+ * (not known); -1 for the fake Disco's own serial or a full list.
+ */
+static int seen_add(struct app *app, const char *serial, const char *name,
+		int secured)
+{
+	struct seen_drone *s;
+	int i = seen_find(app, serial);
+	if (strcmp(serial, app->disco.serial) == 0
+			|| (i < 0 && app->seen.count >= MAX_SEEN_DRONES))
+		return -1;
+	if (i < 0)
+		i = app->seen.count++;
+	s = &app->seen.list[i];
+	memset(s, 0, sizeof(*s));
+	snprintf(s->serial, sizeof(s->serial), "%s", serial);
+	snprintf(s->name, sizeof(s->name), "%s", name);
+	s->secured = secured;
+	s->rssi = (int8_t)(-50 - 5 * (i + 1));
+	return 0;
+}
+
+/** fake-sc2: generic list flags of item i of total (first, last). */
+static uint8_t list_flags(int i, int total)
+{
+	uint8_t flags = 0;
+	if (i == 0)
+		flags |= 1 << ARSDK_GENERIC_LIST_FLAGS_FIRST;
+	if (i == total - 1)
+		flags |= 1 << ARSDK_GENERIC_LIST_FLAGS_LAST;
+	return flags;
+}
+
+/**
+ * fake-sc2: the drone manager's list after DiscoverDrones: the fake Disco
+ * (known, active unless its link is lost), then the others in range.
+ */
+static void send_drone_list(struct app *app)
+{
+	int res = 0;
+	int i;
+	int total = app->seen.count + 1;
+	if (app->cmd_itf == NULL)
+		return;
+	SEND(res, arsdk_cmd_send_Drone_manager_Drone_list_item(
+			app->cmd_itf, &send_status, app,
+			app->disco.serial, FAKE_DRONE_PRODUCT, app->disco.s.name,
+			1, app->drone_link_lost ? 0 : 1, 1,
+			ARSDK_DRONE_MANAGER_SECURITY_NONE, 0, -40,
+			list_flags(0, total)));
+	for (i = 0; i < app->seen.count; i++) {
+		const struct seen_drone *s = &app->seen.list[i];
+		SEND(res, arsdk_cmd_send_Drone_manager_Drone_list_item(
+				app->cmd_itf, &send_status, app,
+				s->serial, FAKE_DRONE_PRODUCT, s->name,
+				s->known ? 2 : 0, 0, 1,
+				s->secured ? ARSDK_DRONE_MANAGER_SECURITY_WPA2 :
+				ARSDK_DRONE_MANAGER_SECURITY_NONE,
+				s->secured && s->known ? 1 : 0, s->rssi,
+				list_flags(i + 1, total)));
+	}
+}
+
+/**
+ * fake-sc2: the app's Connect on the drone manager. To the fake Disco: its
+ * link state again. To another Disco in range: the link drops, and comes
+ * back after SWITCH_MS with the fake Disco under that Disco's name and
+ * serial; the previous identity stays in range, known. A secured Disco
+ * not known yet needs a key.
+ */
+static void drone_connect(struct app *app, const char *serial, const char *key)
+{
+	int res = 0;
+	int i;
+	struct seen_drone previous;
+	struct seen_drone *s;
+	LOGI("drone manager: connect %s", serial);
+	if (strcmp(serial, app->disco.serial) == 0) {
+		send_drone_link(app);
+		return;
+	}
+	i = seen_find(app, serial);
+	if (i < 0) {
+		SEND(res, arsdk_cmd_send_Drone_manager_Connection_refused(
+				app->cmd_itf, &send_status, app,
+				serial, FAKE_DRONE_PRODUCT, ""));
+		return;
+	}
+	s = &app->seen.list[i];
+	if (s->secured && !s->known && key[0] == '\0') {
+		SEND(res, arsdk_cmd_send_Drone_manager_Authentication_failed(
+				app->cmd_itf, &send_status, app,
+				s->serial, FAKE_DRONE_PRODUCT, s->name));
+		return;
+	}
+	memset(&previous, 0, sizeof(previous));
+	snprintf(previous.serial, sizeof(previous.serial), "%s", app->disco.serial);
+	snprintf(previous.name, sizeof(previous.name), "%s", app->disco.s.name);
+	previous.known = 1;
+	previous.rssi = -45;
+	app->drone_link_lost = 1;
+	send_drone_link(app);
+	LOGI("drone manager: now %s (%s)", s->name, s->serial);
+	disco_set_serial(&app->disco, s->serial);
+	snprintf(app->disco.s.name, sizeof(app->disco.s.name), "%s", s->name);
+	*s = previous;
+	SEND(res, arsdk_cmd_send_Skyctrl_DeviceState_ConnexionChanged(
+			app->cmd_itf, &send_status, app,
+			ARSDK_SKYCTRL_DEVICESTATE_CONNEXIONCHANGED_STATUS_CONNECTING,
+			app->disco.s.name, FAKE_DRONE_PRODUCT));
+	pomp_timer_set(app->seen.timer, SWITCH_MS);
+}
+
+/** fake-sc2: the controller joined the Disco it switched to. */
+static void switch_done_cb(struct pomp_timer *timer, void *userdata)
+{
+	struct app *app = userdata;
+	app->drone_link_lost = 0;
+	send_drone_link(app);
+}
+
+/** fake-sc2: "<serial>:<name>" of the fake Disco, then the others in range. */
+static void drones_status(const struct app *app, char *buf, size_t len)
+{
+	size_t used;
+	int i;
+	used = (size_t)snprintf(buf, len, "%s:%s", app->disco.serial, app->disco.s.name);
+	for (i = 0; i < app->seen.count && used < len; i++) {
+		const struct seen_drone *s = &app->seen.list[i];
+		used += (size_t)snprintf(buf + used, len - used, " %s:%s%s",
+				s->serial, s->name, s->known ? ":known" : "");
+	}
 }
 
 /** The Disco restarts: gone for REBOOT_MS (a reboot, a firmware update). */
@@ -1503,6 +1674,19 @@ static void recv_cmd(struct arsdk_cmd_itf *itf,
 	/* the app's clock for the controller, its own position: no answer */
 	case ARSDK_ID_SKYCTRL_COMMON_CURRENTDATETIME:
 		break;
+	case ARSDK_ID_DRONE_MANAGER_DISCOVER_DRONES:
+		send_drone_list(app);
+		break;
+	case ARSDK_ID_DRONE_MANAGER_CONNECT: {
+		const char *serial = NULL, *key = NULL;
+		res = arsdk_cmd_dec_Drone_manager_Connect(cmd, &serial, &key);
+		if (res < 0) {
+			LOG_ERRNO("decode Drone_manager Connect", -res);
+			break;
+		}
+		drone_connect(app, serial, key != NULL ? key : "");
+		break;
+	}
 	default:
 		note_unhandled(app, cmd);
 		break;
@@ -1725,7 +1909,7 @@ static void backend_create(struct app *app)
 	if (app->disco_mode) {
 		publisher_cfg.name = app->disco.s.name;
 		publisher_cfg.type = ARSDK_DEVICE_TYPE_EVINRUDE;
-		publisher_cfg.id = "PI040409FAKEDISCO";
+		publisher_cfg.id = app->disco.serial;
 	}
 	struct arsdk_backend_listen_cbs listen_cbs = {
 		.userdata = app,
@@ -1986,7 +2170,8 @@ static int video_udp_bind(struct app *app, uint16_t port)
 	}
 	memset(&addr, 0, sizeof(addr));
 	addr.sin_family = AF_INET;
-	addr.sin_addr.s_addr = htonl(app->disco_mode ? INADDR_ANY : INADDR_LOOPBACK);
+	addr.sin_addr.s_addr = app->video.bind_set ? app->video.bind_addr :
+			htonl(app->disco_mode ? INADDR_ANY : INADDR_LOOPBACK);
 	addr.sin_port = htons(port);
 	if (bind(fd, (const struct sockaddr *)&addr, sizeof(addr)) < 0) {
 		LOG_FD_ERRNO("bind", fd, errno);
@@ -2009,7 +2194,7 @@ static void video_udp_create(struct app *app)
 	}
 	app->video.rtp_fd = video_udp_bind(app, app->video.port);
 	app->video.rtcp_fd = video_udp_bind(app, (uint16_t)(app->video.port + 1));
-	LOGI("video: RTP on 127.0.0.1:%u, RTCP on %u", app->video.port,
+	LOGI("video: RTP on UDP %u, RTCP on %u", app->video.port,
 			app->video.port + 1);
 }
 
@@ -2356,6 +2541,13 @@ static int fail(struct app *app, const char *name, int on)
  *   drone_link <lost|ok>         Disco out of / back in the controller's
  *                                range (mux mode): drone disconnected for
  *                                the app, no video
+ *   drone_add <serial> <name> [wpa2]  another Disco in the controller's
+ *                                range (mux mode), listed by its drone
+ *                                manager; connecting to it makes the fake
+ *                                Disco take its name and serial
+ *   drone_remove <serial>        that Disco out of range again
+ *   drones                       the Disco connected, then the others in
+ *                                range: "<serial>:<name>[:known]", spaces
  *   unplug <seconds>             close the phone's session and refuse a new
  *                                one for that long (mux mode)
  *   ping
@@ -2467,6 +2659,25 @@ static int ctrl_handle_line(struct app *app, char *line,
 		app->drone_link_lost = strcmp(what, "lost") == 0;
 		LOGI("drone link %s", app->drone_link_lost ? "lost" : "back");
 		send_drone_link(app);
+	} else if (strcmp(word, "drone_add") == 0) {
+		char serial[33] = "", name[33] = "", sec[8] = "";
+		if (app->backend_type != ARSDK_BACKEND_TYPE_MUX)
+			return snprintf(reply, reply_size, "error no controller (mux mode only)\n");
+		if (sscanf(line, "%*s %32s %32s %7s", serial, name, sec) < 2
+				|| (sec[0] != '\0' && strcmp(sec, "wpa2") != 0))
+			return snprintf(reply, reply_size, "error drone_add <serial> <name> [wpa2]\n");
+		if (seen_add(app, serial, name, sec[0] != '\0') < 0)
+			return snprintf(reply, reply_size, "error the fake Disco itself, or the list is full\n");
+	} else if (strcmp(word, "drone_remove") == 0) {
+		char serial[33] = "";
+		int i;
+		if (sscanf(line, "%*s %32s", serial) != 1 || (i = seen_find(app, serial)) < 0)
+			return snprintf(reply, reply_size, "error drone_remove <listed serial>\n");
+		app->seen.list[i] = app->seen.list[--app->seen.count];
+	} else if (strcmp(word, "drones") == 0 && n == 1) {
+		char buf[600];
+		drones_status(app, buf, sizeof(buf));
+		return snprintf(reply, reply_size, "ok %s\n", buf);
 	} else if (strcmp(word, "unplug") == 0 && n == 2) {
 		if (app->backend_type != ARSDK_BACKEND_TYPE_MUX)
 			return snprintf(reply, reply_size, "error no controller (mux mode only)\n");
@@ -2830,7 +3041,11 @@ static void usage(const char *progname)
 		"  --disco            : be a Disco over Wi-Fi (net backend, TCP 44444)\n"
 		"                       instead of a SkyController 2 over mux\n"
 		"  --ctrl-port <port> : TCP port of the control socket on 127.0.0.1 (default 4322)\n"
-		"  --video-port <port>: UDP port receiving RTP on 127.0.0.1, RTCP on port+1 (default 55004)\n"
+		"  --video-port <port>: UDP port receiving RTP, RTCP on port+1 (default 55004)\n"
+		"  --video-bind <addr>: address that port listens on (default 127.0.0.1;\n"
+		"                       0.0.0.0 with --disco)\n"
+		"  --name <name>      : the Disco's name, also its Wi-Fi SSID (default DISCO-FAKE01)\n"
+		"  --serial <serial>  : the Disco's serial number (default PI040416FAKE0001)\n"
 		"  --codec <codec>\n"
 		"  --replay-file <file>\n");
 }
@@ -2925,6 +3140,28 @@ int main(int argc, char *argv[])
 				return -1;
 			}
 			s_app.video.port = (uint16_t)atoi(argv[++argidx]);
+		} else if (strcmp(argv[argidx], "--video-bind") == 0) {
+			if (argidx + 1 >= argc
+					|| inet_pton(AF_INET, argv[argidx + 1], &s_app.video.bind_addr) != 1) {
+				fprintf(stderr, "Missing or bad video bind address\n");
+				usage(argv[0]);
+				return -1;
+			}
+			s_app.video.bind_set = 1;
+			argidx++;
+		} else if (strcmp(argv[argidx], "--name") == 0
+				|| strcmp(argv[argidx], "--serial") == 0) {
+			if (argidx + 1 >= argc || argv[argidx + 1][0] == '\0'
+					|| strlen(argv[argidx + 1]) > 32) {
+				fprintf(stderr, "Missing or too long %s\n", argv[argidx]);
+				usage(argv[0]);
+				return -1;
+			}
+			if (strcmp(argv[argidx], "--name") == 0)
+				s_name = argv[argidx + 1];
+			else
+				s_serial = argv[argidx + 1];
+			argidx++;
 		} else if (strcmp(argv[argidx], "--publisher-net") == 0) {
 			s_app.backend_type = ARSDK_BACKEND_TYPE_NET;
 			s_app.use_publisher_net = 1;
@@ -2947,7 +3184,9 @@ int main(int argc, char *argv[])
 	ctrl_server_create(&s_app);
 	video_udp_create(&s_app);
 	s_app.button_timer = pomp_timer_new(s_app.loop, &button_release_cb, &s_app);
-	disco_init(&s_app.disco, s_app.loop, FAKE_DRONE_NAME);
+	disco_init(&s_app.disco, s_app.loop, s_name);
+	if (s_serial != NULL)
+		disco_set_serial(&s_app.disco, s_serial);
 	disco_set_fs(&s_app.disco, s_fs, s_samples);
 	{
 		struct sc2_ops ops = {
@@ -2958,6 +3197,7 @@ int main(int argc, char *argv[])
 		sc2_init(&s_app.sc2, FAKE_DRONE_PRODUCT, "SkyController_fake", &ops);
 	}
 	s_app.flight.reboot_timer = pomp_timer_new(s_app.loop, &reboot_done_cb, &s_app);
+	s_app.seen.timer = pomp_timer_new(s_app.loop, &switch_done_cb, &s_app);
 	s_app.flight.wifi_timer = pomp_timer_new(s_app.loop, &wifi_restart_cb, &s_app);
 	s_app.flight.timer = pomp_timer_new(s_app.loop, &flight_tick, &s_app);
 	if (s_app.flight.timer != NULL)
@@ -3004,6 +3244,11 @@ out:
 		pomp_timer_clear(s_app.flight.reboot_timer);
 		pomp_timer_destroy(s_app.flight.reboot_timer);
 		s_app.flight.reboot_timer = NULL;
+	}
+	if (s_app.seen.timer != NULL) {
+		pomp_timer_clear(s_app.seen.timer);
+		pomp_timer_destroy(s_app.seen.timer);
+		s_app.seen.timer = NULL;
 	}
 	disco_clear(&s_app.disco);
 

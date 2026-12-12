@@ -660,6 +660,16 @@ From `NOTES.md` section 29 (ranked risks) and section 28 (measurements).
      a frequency apart from the Disco's Wi-Fi (868/915 MHz ELRS or
      Crossfire with S.BUS output, or the Disco on 5 GHz), range test,
      then a flight with the SkyController in hand as a fallback.
+- [ ] **T8.10 The real SkyController 2 flying the simulator** (user
+  request, 2026-12-12; `NOTES.md` section 43). Built: the PC plays the
+  Disco's Wi-Fi with the known Disco's SSID, serial and beacon element
+  (`make disco-scan`, `make real-sc2`), fake-sc2 as that Disco on
+  192.168.42.1, checked with Parrot's example controller. Left: the try
+  with the real controller (video, sticks into SITL, which states `mppd`
+  waits for). Then (section 44): `make real-sc2` plays a Disco of its own
+  by default, paired from the app's new screen, Settings, Discos the
+  controller sees (GroundSdk's DroneFinder); fake-sc2 answers the drone
+  manager (`drone_add`), with a probe and an e2e scenario.
 
 ## M9. What FreeFlight lacks (user request, 2026-11-21)
 

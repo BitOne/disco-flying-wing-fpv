@@ -2670,6 +2670,154 @@ qgc-mavlink-converter (https://github.com/mgr098/qgc-mavlink-converter,
 MIT, ANAFI oriented), PX4 forum on QGC Android files
 (https://discuss.px4.io/t/qgroundcontrol-android-file-sharing/9741).
 
+## 43. A real SkyController 2 flying the simulator (2026-12-12)
+
+Question (user): plug the real controller into the phone and fly the
+simulator running on the PC. Not possible before: the controller only
+talks to a Disco over Wi-Fi, and the fake played controller and Disco
+together, behind the PC. The plan of section 14 ("with the real
+SkyController 2") is now built.
+
+### How the controller finds its Disco (firmware 1.0.9 and 1.7.1)
+
+- Controller: `wifid --mode STA --ip 192.168.42.3` (`etc/boxinit.d/
+  50-wifi.rc`), so it sets its own address. `mppd`'s drone manager keeps
+  `known_drones` (serial, SSID, security, key) and picks, in the Wi-Fi scan
+  results, a known drone by its serial ("no known drone found in scan
+  results", "drone selected: serial=..., ssid=..."), connects to its SSID,
+  then to `192.168.42.1:44444` (the ARSDK handshake, section 8). A new
+  drone is joined only on the app's `DroneManager.Connect`, which our app
+  doesn't send (FreeFlight's drone list does).
+- The serial comes from the beacon: the Disco's `sbin/broadcom_setup.sh`
+  adds a Parrot element, `bcmwl add_ie 3 <len> 90:03:B7 <data>` with data
+  = the model id `090e`, the serial number in ASCII (`/factory/serial.txt`),
+  a 0 byte. The SSID is the product name, `DISCO-` and the serial's last 6
+  characters by default (`etc/init.d/rcS_product_name`). The Disco's
+  access point is open by default (`netmon_config.yaml`: security NONE),
+  20 MHz, 802.11ac off; its MAC address is `A0:14:3D` and 3 bytes from the
+  serial unless the factory set one.
+- The controller's `wifid` reads that element from scan results
+  (`netmon_scan_get_oui_data`, `bcm_scan: OUI ...`).
+
+### Built
+
+- `rig/docker/wifi-ap` (hostapd, dnsmasq, iw): `scan` lists the Parrot
+  devices in range from that element and prints the first Disco's SSID,
+  serial, BSSID and security; `ap` runs the Disco's access point with
+  them: SSID, BSSID, the same element (`vendor_elements=dd..9003b7090e
+  <serial>00`), 192.168.42.1, DHCP from .10 (unused by the controller,
+  harmless).
+- `rig/scripts/real-sc2-wifi.sh`, `make disco-scan`, `make real-sc2`,
+  `make real-sc2-stop` (also in `make stop`).
+- fake-sc2: `--name`, `--serial` (reported as ProductSerialHigh, the
+  first 6 characters, and Low), `--video-bind` (the camera input on
+  127.0.0.1 here, instead of all addresses in `--disco` mode). In
+  `make real-sc2` it runs `--disco --publisher-net` (in case the
+  controller also looks for the drone by net discovery), disco-ftp on
+  192.168.42.1 (the controller proxies the app's FTP to the drone).
+
+### The PC's Wi-Fi card (Intel, iwlwifi)
+
+- It can run an access point next to its own connection
+  (`#{ managed } <= 2, #{ AP } <= 1, #channels <= 1`), so the PC stays
+  online, but on the connection's channel only. The 5 GHz channels are
+  "No IR" for an access point under its self-managed regulatory domain
+  (country 00): hostapd refused channel 36. So a 5 GHz connection is moved
+  to the same network's 2.4 GHz access point for the session (band set to
+  bg, put back by `make real-sc2-stop`; the saved band is kept across a
+  second start). Here: channel 10.
+- NetworkManager hands a new interface to wpa_supplicant at once, and
+  hostapd then fails ("Could not configure driver mode"). The interface is
+  added first (`wifi-ap iface`), set unmanaged, then hostapd starts.
+
+### Checked (2026-12-12, without the controller)
+
+- The scan parser and the element agree (a sample scan with a known
+  serial; `dd189003b7090e` and the serial for an 18 character serial).
+- `make real-sc2` with a test identity (DISCO-FAKE01): the PC moved to
+  2.4 GHz (channel 10), the access point up (`AP-ENABLED`, 192.168.42.1),
+  the PC still online; Parrot's example controller
+  (`arsdk-ng-controller --discovery-net 192.168.42.1`) found the fake
+  Disco by name and serial, connected and got its states; `make
+  real-sc2-stop` removed the interface and put the PC back on 5 GHz.
+- The card does not see its own beacon, so the element was checked in
+  hostapd's configuration only.
+- `fake-test`: 6 of 6 probes pass after the serial change.
+
+### Unknown until tried with the controller
+
+- Whether `mppd` accepts it: which states it waits for
+  (`SDK_DEVICE_ALL_STATES_RECEIVED`), whether it checks the BSSID, the
+  channel or anything not in the beacon element.
+- The video: `mppd` asks for it (`MediaStreaming.VideoEnable`) and the fake
+  sends RTP to the controller's 55004.
+- Whether the controller's sticks fly SITL as the fake's `sticks` command
+  does (both end as PCMD in the fake).
+
+## 44. Pairing the controller from the app (2026-12-12)
+
+The user asked whether `make disco-scan` is needed: could the PC play a
+Disco of its own, and the controller find it by itself?
+
+### What the controller does by itself
+
+- `mppd` (SkyController 2, 1.0.9) keeps a list of known Discos. On its own
+  it joins only a known serial seen in a beacon; its log strings show the
+  rule ("no known drone found in scan results"). Nothing in the firmware
+  joins an unknown Disco on its own.
+- A new Disco is joined on the app's `DroneManager.Connect(serial, key)`.
+  FreeFlight sends it from its drone list; the list comes from
+  `DroneManager.DiscoverDrones`, answered with `Drone_list_item`s
+  (serial, model, name, connection order, active, visible, security,
+  saved key, RSSI). The joined Disco becomes known.
+- GroundSdk already wraps this as the `DroneFinder` peripheral of the
+  remote control (`SkyControllerDroneFinder`): `refresh()` sends
+  `DiscoverDrones`, `connect(drone[, password])` sends `Connect`. A
+  SkyController 2 reports the joined Disco with both
+  `Skyctrl.DeviceState.ConnexionChanged` and
+  `Drone_manager.Connection_state` (both in `mppd`'s strings).
+
+### What was built
+
+- App: Settings, SkyController 2, "Discos the controller sees"
+  (`ControllerDronesActivity`, `ControllerDrones`): the Discos in range,
+  the connected one first, then the known ones, then by signal; a tap asks
+  to confirm (the controller leaves its Disco) or for the password of a
+  secured new Disco, then connects. Useful in the field too: a new or
+  replaced Disco without FreeFlight.
+- `make real-sc2` (default `DISCO=fake`) generates a Disco of its own once
+  into `out/fake-disco.env`: `DISCO-xxxxxx`, serial `PI040409FAKExxxxxx`
+  (18 characters, as a Disco's), address `a0:14:3d:xx:xx:xx`. Kept, so the
+  controller knows it the next time. `DISCO=real` keeps the scanned
+  identity (section 43).
+- fake-sc2 (mux mode) answers the drone manager: `DiscoverDrones` lists
+  the fake Disco and the Discos added by `ctrl drone_add <serial> <name>
+  [wpa2]`; `Connect` to one of them drops the link, and after 2 s the fake
+  Disco comes back under that name and serial (it "becomes" that Disco);
+  a secured Disco not known yet without a key gets
+  `Authentication_failed`, a serial not in range `Connection_refused`.
+  The fake reports the link with `Skyctrl.DeviceState.ConnexionChanged`
+  only, as before (GroundSdk's drone uid is then `SC:<name>:<model>`).
+
+### Checked
+
+- `rig/tests/fake/sc2-drone-manager.probe`: the list, the refusals, the
+  switch and the new identity in the Disco's settings.
+- `ControllerDronesTest` (order, labels, password).
+- `tests/scenarios/app-controller-drones.yaml` on the emulator, 27 steps
+  pass: the list (connected first, the secured one asking for its
+  password), a connection to DISCO-123456 (the main screen then shows it
+  connected), and back to DISCO-FAKE01.
+- No regression: `fake-test` 7 of 7, and `app-connect`, `app-link-loss`,
+  `app-rc`, `app-disco-settings` pass.
+
+### Unknown until tried with the controller
+
+- Whether the real controller lists the PC's Disco (it should: the beacon
+  element is a Disco's), and whether, with your Disco and the PC's both in
+  range, it stays on the one picked last (its connection order says so,
+  not verified).
+
 ## Sources
 
 - Disco firmware 1.7.1: https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf

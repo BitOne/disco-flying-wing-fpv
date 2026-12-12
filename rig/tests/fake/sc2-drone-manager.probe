@@ -1,0 +1,36 @@
+# The SkyController 2's drone manager (rig/fake-sc2/src/fake_sc2.c): the
+# Discos in range after DiscoverDrones, a secured one refused without a key,
+# and a connection to another Disco (the fake Disco takes its identity).
+send Drone_manager.Discover_drones
+expect Drone_manager.Drone_list_item | Serial='PI040416FAKE0001' | Model=2318 | Name='DISCO-FAKE01'
+ctrl drone_add PI040409FAKE123456 DISCO-123456
+ctrl drone_add PI040409FAKE654321 DISCO-654321 wpa2
+mark
+send Drone_manager.Discover_drones
+expect Name='DISCO-FAKE01' | Connection_order=1 | Active=1
+expect Name='DISCO-123456' | Connection_order=0 | Active=0 | Visible=1 | Security=NONE
+expect Name='DISCO-654321' | Connection_order=0 | Active=0 | Visible=1 | Security=WPA2
+
+mark
+send Drone_manager.Connect PI040409FAKE654321 ""
+expect Drone_manager.Authentication_failed | Serial='PI040409FAKE654321'
+send Drone_manager.Connect PI040409NOTINRANGE ""
+expect Drone_manager.Connection_refused | Serial='PI040409NOTINRANGE'
+
+mark
+send Drone_manager.Connect PI040409FAKE123456 ""
+expect Skyctrl.DeviceState.ConnexionChanged | Status=NOTCONNECTED | DeviceName='DISCO-FAKE01'
+expect Skyctrl.DeviceState.ConnexionChanged | Status=CONNECTING | DeviceName='DISCO-123456'
+expect Skyctrl.DeviceState.ConnexionChanged | Status=CONNECTED | DeviceName='DISCO-123456' 4000
+ctrl_expect "PI040409FAKE123456:DISCO-123456 PI040416FAKE0001:DISCO-FAKE01:known" drones
+send Common.Settings.AllSettings
+expect ProductSerialHighChanged | High='PI0404'
+expect ProductSerialLowChanged | Low='09FAKE123456'
+
+# back to the fake's own identity, for the other tests
+mark
+send Drone_manager.Connect PI040416FAKE0001 ""
+expect Status=CONNECTED | DeviceName='DISCO-FAKE01' 4000
+ctrl drone_remove PI040409FAKE123456
+ctrl drone_remove PI040409FAKE654321
+ctrl_expect "ok PI040416FAKE0001:DISCO-FAKE01" drones
