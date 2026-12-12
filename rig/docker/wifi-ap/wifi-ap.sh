@@ -123,8 +123,8 @@ cleanup() {
 
 # Starts the access point and runs hostapd until stopped, with its debug
 # log. For tests, the env file can set DISCO_COUNTRY (a country element),
-# AP_HT=0 (no 802.11n and WMM), AP_BEACON_INT (ms) and AP_PROBE_RESP=0
-# (beacons only).
+# AP_HT=0 (no 802.11n and WMM), AP_BEACON_INT (ms), AP_PROBE_RESP=0
+# (beacons only) and AP_RATES=ofdm (6 Mbps and up, 6 Mbps basic).
 ap() {
 	local iface freq channel hw_mode
 	: "${DISCO_SSID:?DISCO_SSID missing (make disco-scan)}"
@@ -154,6 +154,10 @@ ap() {
 		echo "auth_algs=1"
 		echo "beacon_int=${AP_BEACON_INT:-100}"
 		echo "send_probe_response=${AP_PROBE_RESP:-1}"
+		if [ "${AP_RATES:-}" = ofdm ]; then
+			echo "supported_rates=60 90 120 180 240 360 480 540"
+			echo "basic_rates=60"
+		fi
 		if [ -n "${DISCO_COUNTRY:-}" ]; then
 			echo "country_code=$DISCO_COUNTRY"
 			echo "ieee80211d=1"

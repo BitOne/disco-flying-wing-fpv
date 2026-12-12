@@ -3105,7 +3105,11 @@ Each for about 2 minutes with the controller on and paired:
 
 `wifi-ap.sh` takes these from the Disco env file: `DISCO_COUNTRY`
 (unset: no country element, as before), `AP_HT`, `AP_BEACON_INT`,
-`AP_PROBE_RESP`.
+`AP_PROBE_RESP`, and `AP_RATES=ofdm` (not tried yet).
+
+Also tried: the access point on an address derived from the PC card's
+own (`be:f1:05:95:db:f2`), in case the card dropped frames sent to
+another address. No change.
 
 ### How it was seen
 
@@ -3118,35 +3122,80 @@ Each for about 2 minutes with the controller on and paired:
 
 ### The controller's join path (firmware, static analysis)
 
-- mppd matches the drone by serial in a fresh scan result, and copies
-  its SSID, BSSID, channel and security into the connect request. Open:
-  security 0. It retries 1 second after each failure. After 10 failures
-  it runs a full scan. This gives the 1.5 s and 20 s rhythm seen.
-- wifid passes the request on. bcmdriver restarts the radio and calls
-  `netmon_infra_join(ssid, bssid, chanspec 0x100a)`: an active join
-  scan, 10 probes, 200 ms, on channel 10 only.
-- mppd's checks on the beacon element: data longer than 3 bytes, model
-  0x0901, 0x090C, 0x090E or 0x0916. Ours passes. No check of the BSSID
-  against the serial.
-- wl.ko stops the join scan at the first matching BSS. One probe per
-  attempt means it found us. So the drop is in `wlc_join_attempt` or
-  later, before the authentication frame.
-- For an open access point on 2.4 GHz, the checks there are: chanspec
-  valid and in the join list, BSSID not the controller's own, no MAC
-  filter, privacy bit clear, common rates. On paper we pass all of
-  them. The channel and regulatory checks only run for IBSS or with
-  802.11h on.
-- The controller's own reason (a `WLC_E_PRUNE` reason or the `SET_SSID`
-  status) goes to its log ("bcm_evt: %d status %d reason %d"), which we
-  can't read.
+The controller's Wi-Fi chip is a Broadcom bcm43526 on USB, driven by
+`wl.ko` on the controller (`boxinit.d/50-wifi.rc`). It runs one
+`wifid --mode STA`, with no access point of its own.
 
-The disassembly is in `/var/tmp/sc2elf/` (outside the repo).
+Each attempt, in order:
+
+1. mppd matches the drone by serial in a fresh scan result. It copies
+   the SSID, BSSID, channel and security (0 for open) into the connect
+   request, with flags 3.
+2. wifid passes it on. bcmdriver takes the radio down, aborts any scan,
+   sets client mode (WLC_SET_AP 0, WLC_SET_INFRA 1) and open security
+   (auth 0, wpa_auth 1, wsec 0), brings the radio up, sends the `join`
+   iovar and starts a 10 second timer.
+3. libnetmon's join parameters: our BSSID, one chanspec (channel 10,
+   20 MHz, 0x100a), an active scan of 10 probes in 200 ms.
+4. wl.ko sends a probe every 20 ms (200 / 10). It keeps an answer only
+   if the SSID matches and the frame's BSSID equals the target
+   (`memcmp` at 0x30ea8). On the first match it stops the scan
+   (0x312d4).
+5. `wlc_join_attempt` (0x6f3f4) filters the kept network: chanspec,
+   own address, privacy bit, MAC filter, security, 802.11h, rates, BSS
+   membership. A drop raises a PRUNE event (23) and the join ends with
+   SET_SSID status 1 (ConfigMismatch).
+6. Otherwise `wlc_join_bss_prep` and `wlc_join_BSS` send the
+   authentication frame (`wlc_sendauth`, 0x3a65c): open, from the
+   controller's address, at 1 Mbps, retried about 7 times. No ACK
+   gives AUTH status 5, no answer gives status 2 after 310 ms.
+7. On failure mppd retries after 1 second. After 10 failures it runs a
+   full scan. WIFI_CONNECTING has no timeout of its own.
+
+What our captures prove:
+
+- One directed probe per attempt, then nothing for 1.5 seconds. A scan
+  that didn't match would send up to 10 probes, 20 ms apart. So the
+  chip found our network with the right SSID and BSSID.
+- No authentication frame reached our card, from any address. If one
+  were sent, we would see several retries. So the chip drops our
+  network in step 5, before step 6.
+
+Each check in step 5, against our probe response:
+
+- chanspec valid and in the join list: pass (channel 10 is allowed in
+  the default country XV);
+- BSSID not the controller's own, not broadcast: pass;
+- privacy bit clear with wsec 0: pass (capability 0x0401);
+- no MAC filter, security filter skipped (wsec 0): pass;
+- 802.11h, radar, quiet channel: only checked with 802.11h on, which it
+  isn't;
+- the channel restriction (prune 5): only for ad hoc networks;
+- rates: the basic rates aren't checked for an access point, and
+  common rates remain: pass;
+- BSS membership (0x6f864): the controller's required value
+  (`wlc+1464`) is never written, so it stays 0. Ours is 0: pass. It
+  does not require 802.11n.
+
+Elements this 2013 driver doesn't read in the join path: supported
+operating classes (0x3b), extended capabilities (0x7f).
+
+So every check that can be read in the code passes. The one that drops
+us depends on state set at run time. Its reason goes only to the
+controller's log: `bcm_network: SET_SSID 0 1` and, at debug level,
+`bcm_evt: 23 status S reason R`, where R names the check.
+
+The full model, with addresses, is in `/var/tmp/sc2elf/LOGIC.md`
+(outside the repo).
 
 ### Next
 
-- Record a real Disco's beacon, probe response and its join with the
-  controller, on the Disco's channel, then compare the elements byte by
-  byte with ours.
+- A phone joins the open DISCO-56E093. If it works, our access point is
+  fine and the cause is on the controller's side.
+- Record a real Disco's beacon and probe response on its channel and
+  compare them byte by byte with ours. The real Disco probably runs the
+  same `netmon_bcm_restart`, which sets 6 Mbps as its only basic rate
+  plus MCS 0 to 7: `AP_RATES=ofdm` comes close to that.
 
 ## Sources
 
