@@ -170,9 +170,23 @@ ap() {
 	wait $hostapd_pid
 }
 
+# Captures the access point's traffic into $CAPTURE_FILE, packets cut at 256
+# bytes: whole ARSDK commands, only the headers of the video. The file goes
+# to $OWNER (uid:gid) when the capture stops.
+capture() {
+	local pid
+	tcpdump -i "$AP_IFACE" -Z root -s 256 -U -w "$CAPTURE_FILE" &
+	pid=$!
+	trap 'kill "$pid" 2>/dev/null' TERM INT
+	wait "$pid" || true
+	wait "$pid" 2>/dev/null || true
+	[ -z "${OWNER:-}" ] || chown "$OWNER" "$CAPTURE_FILE"
+}
+
 case "${1:-}" in
 	scan) scan ;;
 	iface) make_iface ;;
 	ap) ap ;;
-	*) echo "usage: wifi-ap scan | iface | ap" >&2; exit 1 ;;
+	capture) capture ;;
+	*) echo "usage: wifi-ap scan | iface | ap | capture" >&2; exit 1 ;;
 esac

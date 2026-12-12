@@ -139,6 +139,9 @@ real-sc2: wifi-ap-image fake-build $(if $(filter real,$(DISCO)),,$(FAKE_DISCO)) 
 	@mkdir -p $(FAKE_FS)
 	WIFI_IFACE=$(WIFI_IFACE) DISCO_KEY=$(DISCO_KEY) rig/scripts/real-sc2-wifi.sh start \
 		$(WIFI_AP_IMAGE) $(WIFI_AP_NAME) $(WIFI_AP_IFACE) $(DISCO_ENV) $(WIFI_BAND_STATE)
+	docker run -d --name $(WIFI_AP_NAME)-capture --network host --cap-add NET_ADMIN --cap-add NET_RAW \
+		-e AP_IFACE=$(WIFI_AP_IFACE) -e CAPTURE_FILE=/out/real-sc2-$$(date +%Y%m%d-%H%M%S).pcap -e OWNER=$$(id -u):$$(id -g) \
+		-v "$(OUT)":/out $(WIFI_AP_IMAGE) capture >/dev/null
 	docker run -d --name $(FTP_NAME) --network host \
 		-v "$(ROOT)/rig/disco-ftp":/f:ro -v "$(FAKE_FS)":/fs -w /f $(NODE_IMAGE) \
 		node src/main.ts --root /fs --host 192.168.42.1 >/dev/null
@@ -153,8 +156,11 @@ real-sc2: wifi-ap-image fake-build $(if $(filter real,$(DISCO)),,$(FAKE_DISCO)) 
 		&& { [ "$(DISCO)" = real ] || echo "first time: pair it in the app, Settings, Discos the controller sees"; }
 
 .PHONY: real-sc2-stop
-real-sc2-stop: ## Stop the PC's Disco Wi-Fi (interface removed, the PC's connection back to its band)
+real-sc2-stop: ## Stop the PC's Disco Wi-Fi (interface removed, the PC's connection back to its band); capture in out/real-sc2-*.pcap
 	@mkdir -p $(OUT)
+	-@docker inspect $(WIFI_AP_NAME) $(FAKE_NAME) >/dev/null 2>&1 && bash -c 'exec 3<>/dev/tcp/127.0.0.1/4322 && echo unhandled >&3 && timeout 2 head -1 <&3' \
+		> $(OUT)/real-sc2-unhandled.txt 2>/dev/null && echo "commands the fake Disco did not handle: $(OUT)/real-sc2-unhandled.txt"
+	-@docker stop -t 2 $(WIFI_AP_NAME)-capture >/dev/null 2>&1; docker rm -f $(WIFI_AP_NAME)-capture >/dev/null 2>&1; true
 	-@docker inspect $(WIFI_AP_NAME) >/dev/null 2>&1 && docker logs $(WIFI_AP_NAME) > $(OUT)/wifi-ap.log 2>&1
 	rig/scripts/real-sc2-wifi.sh stop $(WIFI_AP_NAME) $(WIFI_BAND_STATE)
 

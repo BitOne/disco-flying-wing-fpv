@@ -16,7 +16,9 @@ import android.content.Context
  * - [mapTiles], [customTileUrl], [offlineMapUri]: what the moving map shows
  *   under its trail (the last one a Mapsforge map file, for no network);
  * - [headTracking]: in the headset, the head points the (digital) camera;
- *   [recenterButton] brings the centred view back in front of the eyes.
+ *   [recenterButton] brings the centred view back in front of the eyes;
+ * - [logCommands]: every command with the controller and the Disco written
+ *   to a file ([CommandLog]), for diagnosis.
  */
 data class AppSettings(
     val mapButton: MapButton = MapButton.B,
@@ -28,6 +30,7 @@ data class AppSettings(
     val offlineMapUri: String = "",
     val headTracking: Boolean = true,
     val recenterButton: MapButton = MapButton.A,
+    val logCommands: Boolean = false,
 ) {
     /** Map backgrounds. */
     enum class MapTiles(val label: String) {
@@ -85,6 +88,7 @@ data class AppSettings(
                 headTracking = p.getBoolean("head_tracking", true),
                 recenterButton = MapButton.entries.firstOrNull { it.name == p.getString("recenter_button", null) }
                     ?: MapButton.A,
+                logCommands = p.getBoolean("log_commands", false),
             )
         }
 
@@ -99,6 +103,7 @@ data class AppSettings(
                 .putString("offline_map_uri", s.offlineMapUri)
                 .putBoolean("head_tracking", s.headTracking)
                 .putString("recenter_button", s.recenterButton.name)
+                .putBoolean("log_commands", s.logCommands)
                 .apply()
         }
     }

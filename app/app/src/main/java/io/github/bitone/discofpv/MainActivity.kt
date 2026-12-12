@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private var wifiDrone: ConnectionGuard.WifiDrone? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CommandLog.prepare()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         rcStatus = findViewById(R.id.rc_status)
@@ -106,6 +107,7 @@ class MainActivity : Activity() {
         }
 
         groundSdk = ManagedGroundSdk.obtainSession(this)
+        CommandLog.apply(this, AppSettings.load(this).logCommands)
         groundSdk.getRemoteControlList({ true }) { list ->
             val rcs = list.orEmpty()
             rcStatus.text = describe(rcs.map { Device(it.name, it.model.toString(), it.state) })
@@ -127,6 +129,11 @@ class MainActivity : Activity() {
             mediaButton.isEnabled = connectedDroneUid != null
             updateHint()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CommandLog.apply(this, AppSettings.load(this).logCommands)
     }
 
     override fun onDestroy() {

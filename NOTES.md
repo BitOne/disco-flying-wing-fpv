@@ -3027,6 +3027,46 @@ Disco of its own, and the controller find it by itself?
 - Whether, with your Disco and the PC's both in range, it stays on the
   one picked last. Its connection order says so, not verified.
 
+## 45. Capturing every command of the real controller (2026-12-12)
+
+The user wanted a complete view of the commands, both what the real
+SkyController 2 sends to a Disco and what the app exchanges with it.
+
+### On the PC, with `make real-sc2`
+
+- The fake Disco logs each command it receives. The sticks' command
+  (`Ardrone3.Piloting.PCMD`, 25 per second) was left out before. It now
+  shows when its flag, roll, pitch, yaw or gaz changes. Its timestamp
+  changes every time, so it is not compared.
+- A capture container (`wifi-ap capture`, tcpdump) records the Disco
+  Wi-Fi into `out/real-sc2-<time>.pcap`. Packets are cut at 256 bytes:
+  whole ARSDK commands, only the headers of the video. It shows the
+  traffic outside the command protocol too: discovery, FTP, RTCP, DHCP.
+- `make real-sc2-stop` saves the fake's `unhandled` list into
+  `out/real-sc2-unhandled.txt`, before the fake stops. `make stop` now
+  stops the PC's Disco Wi-Fi before the fake, for that.
+
+### In the app
+
+- GroundSdk has a command logger (`arsdkcore_command.c`): every command
+  sent (`>>`) and received (`<<`), formatted, at the debug level of the
+  native log tag `arsdkcore_command`. It is off in every build:
+  `ArsdkEngine` sets `LOG_LEVEL_NONE` when it starts.
+- The tag's level comes from the environment variable
+  `ULOG_LEVEL_arsdkcore_command`, read at the tag's first line. The app
+  sets it to `D` at start (`CommandLog.prepare`). The Java `ULogTag` can't
+  change another cookie's level.
+- Settings, Diagnosis, Log every command: `ArsdkCore.setCommandLogLevel`
+  to `LOG_LEVEL_ALL`, and a `logcat` process of the app writes its own
+  lines (info, and the tag at debug) to `files/command-log.txt`. The file
+  rotates at 4 MB, 4 old files kept. "Save the log to a file" writes them
+  all, oldest first, through the system file picker.
+- Checked on the emulator (`app-command-log.yaml`): after a restart with
+  the setting on, the file has `<< Common.SettingsState.ProductNameChanged`
+  and `>> Common.Common.AllStates`.
+
+Released as 0.4.0, with the pairing screen of section 44.
+
 ## Sources
 
 - Disco firmware 1.7.1: https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf

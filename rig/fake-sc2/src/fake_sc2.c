@@ -227,6 +227,7 @@ struct app {
 
 	/* fake-sc2: commands nothing handles, for finding gaps ("unhandled") */
 	char unhandled[4096];
+	char last_pcmd[256];
 
 	/* fake-sc2: "sim external": flight dynamics come from an external
 	 * simulator (rig/sim/bridge); piloting commands are queued as events */
@@ -1583,10 +1584,15 @@ static void recv_cmd(struct arsdk_cmd_itf *itf,
 	char buf[512] = "";
 	struct app *app = userdata;
 
-	/* Format and log received command (not the 25 Hz piloting stream) */
+	arsdk_cmd_fmt(cmd, buf, sizeof(buf));
 	if (cmd->id != ARSDK_ID_ARDRONE3_PILOTING_PCMD) {
-		arsdk_cmd_fmt(cmd, buf, sizeof(buf));
 		LOGI("recv %s", buf);
+	} else {
+		size_t sticks = strcspn(buf, "T");
+		if (strncmp(buf, app->last_pcmd, sticks) != 0 || app->last_pcmd[sticks] != 'T') {
+			snprintf(app->last_pcmd, sizeof(app->last_pcmd), "%s", buf);
+			LOGI("recv %s", buf);
+		}
 	}
 	if (flight_recv_cmd(app, cmd))
 		return;

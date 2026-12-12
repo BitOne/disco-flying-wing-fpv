@@ -1,0 +1,2 @@
+- Pairing: Settings, Discos the controller sees. The SkyController 2 joins a new or replaced Disco without FreeFlight.
+- Diagnosis: Settings, Log every command. The app records every command with the controller and the Disco, and saves the log to a file.

@@ -34,6 +34,29 @@ class SettingsActivity : Activity() {
             LastFixStore(this).clear()
             findViewById<TextView>(R.id.setting_last_fix_value).text = getString(R.string.last_fix_none)
         }
+        findViewById<Button>(R.id.setting_log_commands).setOnClickListener {
+            settings = settings.copy(logCommands = !settings.logCommands)
+            AppSettings.save(this, settings)
+            CommandLog.apply(this, settings.logCommands)
+            refresh()
+        }
+        findViewById<Button>(R.id.setting_save_log).setOnClickListener {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TITLE, "disco-fpv-commands-" +
+                    java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date()) + ".txt")
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                        android.net.Uri.parse("content://com.android.providers.downloads.documents/root/downloads"))
+                }
+            }, SAVE_LOG)
+        }
+        findViewById<Button>(R.id.setting_clear_log).setOnClickListener {
+            CommandLog.clear(this)
+            refresh()
+        }
         findViewById<Button>(R.id.setting_controller_drones).setOnClickListener {
             startActivity(Intent(this, ControllerDronesActivity::class.java))
         }
@@ -41,6 +64,19 @@ class SettingsActivity : Activity() {
             TrustedDrones(this).clear()
             showTrusted()
         }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode != SAVE_LOG || resultCode != RESULT_OK || uri == null) return
+        val ok = runCatching {
+            contentResolver.openOutputStream(uri, "wt")!!.use { CommandLog.copyTo(this, it) }
+        }.getOrDefault(false)
+        android.widget.Toast.makeText(this, if (ok) R.string.log_saved else R.string.log_save_failed,
+            android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** How many Discos connect by themselves over Wi-Fi ([ConnectionGuard]). */
@@ -58,6 +94,10 @@ class SettingsActivity : Activity() {
         // back from the map screen: its choice shows here
         settings = AppSettings.load(this)
         refresh()
+    }
+
+    private companion object {
+        const val SAVE_LOG = 1
     }
 
     private fun row(id: Int, change: (AppSettings) -> AppSettings) {
@@ -81,6 +121,14 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.setting_recenter_button).text =
             getString(R.string.setting_recenter_button, s.recenterButton.label)
         findViewById<Button>(R.id.setting_map).text = getString(R.string.setting_map, s.mapTiles.label)
+        findViewById<Button>(R.id.setting_log_commands).text =
+            getString(R.string.setting_log_commands, getString(if (s.logCommands) R.string.on else R.string.off))
+        val kb = CommandLog.files(this).sumOf { it.length() } / 1024
+        findViewById<Button>(R.id.setting_save_log).apply {
+            text = getString(R.string.setting_save_log, kb)
+            isEnabled = kb > 0
+        }
+        findViewById<Button>(R.id.setting_clear_log).isEnabled = kb > 0
         val fix = LastFixStore(this).load()
         findViewById<TextView>(R.id.setting_last_fix_value).text =
             fix?.let { HudAlerts.lastFix(it, System.currentTimeMillis()) } ?: getString(R.string.last_fix_none)

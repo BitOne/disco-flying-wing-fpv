@@ -166,6 +166,22 @@ your Disco, switch it on and pick it on the same screen.
   trust, and only while testing.
 - `WIFI_IFACE=...` picks the Wi-Fi card when the PC has several.
 
+Every session is recorded, to see all the commands the controller sends
+to a Disco:
+
+- `out/fake-sc2.log`: each command the fake Disco receives, saved by
+  `make real-sc2-stop` or `make stop`. The sticks' commands (25 per
+  second) show only when their values change.
+- `out/real-sc2-<time>.pcap`: all the traffic on the Disco Wi-Fi, for
+  Wireshark. Packets are cut at 256 bytes: whole commands, only the
+  headers of the video.
+- `out/real-sc2-unhandled.txt`: the commands the fake Disco does not
+  handle yet.
+
+On the phone side, the app can log every command too: Settings,
+Diagnosis, Log every command. Then "Save the log to a file" writes it,
+for example to Downloads. Turn it off once done.
+
 ## Measurements and other tools
 
 - `make latency LATENCY_PKG=io.github.bitone.discofpv`: glass-to-glass

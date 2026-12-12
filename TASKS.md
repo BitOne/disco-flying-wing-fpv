@@ -695,6 +695,9 @@ From `NOTES.md` section 29 (ranked risks) and section 28 (measurements).
   a Disco of its own. It is paired from the app's new screen, Settings,
   Discos the controller sees (GroundSdk's DroneFinder). fake-sc2 answers
   the drone manager (`drone_add`), with a probe and an e2e scenario.
+  Every session is recorded (section 45): the fake's log with the sticks,
+  a capture of the Disco Wi-Fi, the unhandled commands. The app can log
+  every command too (Settings, Diagnosis). Released in 0.4.0.
 
 ## M9. What FreeFlight lacks (user request, 2026-11-21)
 

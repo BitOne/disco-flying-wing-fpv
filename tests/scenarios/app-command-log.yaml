@@ -1,0 +1,29 @@
+name: Disco FPV logs every command for diagnosis
+description: >
+  Needs `make fake`, `make video` and `make emu`. Settings, Diagnosis, Log
+  every command on: GroundSdk's command logger writes every command with
+  the controller and the Disco to the app's log file, which then shows a
+  size and can be saved or deleted.
+app:
+  package: io.github.bitone.discofpv
+  activity: .MainActivity
+steps:
+  - shell: run-as io.github.bitone.discofpv rm -f files/command-log.txt files/command-log.txt.1
+  - restart_app
+  - expect_texts: ["DISCO-FAKE01 (DISCO): CONNECTED"]
+    timeout: 20000
+  - tap_text: Settings
+  - tap_text: "Log every command: off"
+  - expect_texts: ["Log every command: on"]
+  - back
+  - restart_app
+  - expect_texts: ["DISCO-FAKE01 (DISCO): CONNECTED"]
+    timeout: 20000
+  - expect_shell: "<< Common.SettingsState.ProductNameChanged"
+    command: run-as io.github.bitone.discofpv cat files/command-log.txt
+  - expect_shell: ">> Common.Common.AllStates"
+    command: run-as io.github.bitone.discofpv cat files/command-log.txt
+  - tap_text: Settings
+  - tap_text: "Log every command: on"
+  - expect_texts: ["Log every command: off"]
+  - tap_text: Delete the log

@@ -66,5 +66,18 @@
             android:id="@+id/setting_controller_drones"
             style="@style/SettingRow"
             android:text="@string/controller_drones_title" />
+
+        <TextView
+            style="@style/Section"
+            android:text="@string/section_diagnosis" />
+        <Button android:id="@+id/setting_log_commands" style="@style/SettingRow" />
+        <TextView
+            style="@style/SettingNote"
+            android:text="@string/setting_log_commands_note" />
+        <Button android:id="@+id/setting_save_log" style="@style/SettingRow" />
+        <Button
+            android:id="@+id/setting_clear_log"
+            style="@style/SettingRow"
+            android:text="@string/setting_clear_log" />
     </LinearLayout>
 </ScrollView>

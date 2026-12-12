@@ -10,6 +10,13 @@
     <string name="forget_wifi_discos">Forget the Discos allowed over Wi-Fi (%1$d)</string>
     <string name="section_wifi">Wi-Fi</string>
     <string name="section_controller_link">SkyController 2</string>
+    <string name="section_diagnosis">Diagnosis</string>
+    <string name="setting_log_commands">Log every command: %1$s</string>
+    <string name="setting_log_commands_note">Records every command between the app, the controller and the Disco in a file on the phone. It uses some battery and storage: turn it off once done.</string>
+    <string name="setting_save_log">Save the log to a file (%1$d KB)</string>
+    <string name="setting_clear_log">Delete the log</string>
+    <string name="log_saved">Log saved</string>
+    <string name="log_save_failed">The log could not be saved</string>
     <string name="controller_drones_title">Discos the controller sees</string>
     <string name="controller_drones_search">Search again</string>
     <string name="controller_drones_note">The controller joins the Disco picked here, and then joins it by itself each time. Your other Discos stay known: pick one here to go back to it.</string>
