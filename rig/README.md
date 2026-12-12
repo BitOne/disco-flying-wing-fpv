@@ -1,44 +1,53 @@
 # The test rig
 
-Everything that stands in for the real hardware, so the app (`../app`) is
-built and tested entirely in software: a fake SkyController 2 with a
-Disco, a fake camera, an Android emulator, and a simulated Disco flying in
-a 3D world. Its targets are in `rig.mk`, included by the top `Makefile`:
-run them from the repository root (`make help` lists them). It also works
-with apps other than ours: Parrot's FreeFlight Pro was flown against it.
+The rig stands in for the real hardware, so the app (`../app`) is built
+and tested in software only. It has:
+
+- a fake SkyController 2 with a Disco
+- a fake camera
+- an Android emulator
+- a simulated Disco flying in a 3D world
+
+Its targets are in `rig.mk`, included by the top `Makefile`. Run them from
+the repository root. `make help` lists them.
+
+The rig also works with other apps: Parrot's FreeFlight Pro was flown
+against it.
 
 | Directory | What | Make targets |
 |---|---|---|
-| `fake-sc2/` | fake SkyController 2 + Disco (C, adapted from Parrot's `arsdk-ng/examples/device.c`), with a control socket for the tests; see [fake-sc2/README.md](fake-sc2/README.md) | `fake-build`, `fake`, `fake-stop`, `fake-test`, `fake-android` |
-| `tests/fake/` | protocol tests of the fake Disco (`disco-probe` scripts) | `fake-test` |
-| `docker/video-src/` | fake camera: GStreamer test pattern (or a clock code for latency) as RTP H.264 | `video`, `video-stop` |
-| `docker/emulator/` | headless Android 15 emulator (KVM) | `emu`, `emu-stop`, `emu-screenshot` |
-| `aoa-host/` | the SkyController's USB side of Android's accessory protocol, in the emulator or on this PC for a real phone by USB | `aoa-host`, `aoa-host-linux`, `emu-usb` |
-| `sim/`, `docker/sitl`, `docker/flightgear`, `docker/gazebo`, `docker/cesium` | simulated Disco: ArduPilot SITL for the flight, FlightGear or Gazebo for the camera, a TypeScript bridge (`sim/bridge`) between SITL and the fake | `sim-image`, `sim`, `sim-view`, `sim-crash`, `sim-stop`, `sim-unit`, `sim-world` |
-| `tests/sim/` | probe script for the simulated Disco | |
-| `docker/wifi-ap/` | the PC as a Disco's Wi-Fi for a real SkyController 2: access point with a Disco's beacon, or a scan reading the real Disco's name and serial | `wifi-ap-image`, `real-sc2`, `real-sc2-stop`, `disco-scan` |
-| `fakedisco/` | helper app announcing the fake Disco over mDNS, for FreeFlight Pro inside the emulator | `freeflight-helper`, `freeflight`, `freeflight-stop` |
-| `scripts/` | emulator start and USB setup, fake tests, FreeFlight setup, a simulator frame grab, the PC's Wi-Fi for `real-sc2` | |
+| `fake-sc2/` | the fake SkyController 2 and Disco (C, adapted from Parrot's `arsdk-ng/examples/device.c`). See [fake-sc2/README.md](fake-sc2/README.md) | `fake-build`, `fake`, `fake-stop`, `fake-test`, `fake-android` |
+| `tests/fake/` | protocol tests of the fake | `fake-test` |
+| `docker/video-src/` | the fake camera: a GStreamer test pattern as RTP H.264 | `video`, `video-stop` |
+| `docker/emulator/` | a headless Android 15 emulator (KVM) | `emu`, `emu-stop`, `emu-screenshot` |
+| `aoa-host/` | the controller's side of Android's USB accessory protocol, in the emulator or on this PC | `aoa-host`, `aoa-host-linux`, `emu-usb` |
+| `sim/`, `docker/sitl`, `docker/flightgear`, `docker/gazebo`, `docker/cesium` | the simulated Disco: ArduPilot SITL flies it, FlightGear or Gazebo films it, a TypeScript bridge links SITL to the fake | `sim-image`, `sim`, `sim-view`, `sim-crash`, `sim-stop`, `sim-unit`, `sim-world` |
+| `tests/sim/` | a probe script for the simulated Disco | |
+| `docker/wifi-ap/` | the PC as a Disco's Wi-Fi, for a real SkyController 2 | `wifi-ap-image`, `real-sc2`, `real-sc2-stop`, `disco-scan` |
+| `fakedisco/` | a helper app that announces the fake Disco over mDNS, for FreeFlight Pro in the emulator | `freeflight-helper`, `freeflight`, `freeflight-stop` |
+| `scripts/` | helper scripts for the targets above | |
 
-The fake and the app are built from the same pinned Ground SDK fork
-(`../sdk.lock.xml`, `../patches/`), so the protocol the fake answers is the
-one the app speaks. The end-to-end runner and scenarios that play the app
-against the rig are in `../tests/`.
+The fake and the app are built from the same Ground SDK revisions
+(`../sdk.lock.xml`, `../patches/`). So the fake answers the protocol the
+app speaks. The end-to-end runner and its scenarios are in `../tests/`.
 
 ## Running it
 
     make fake video emu              # the fakes and the emulator
-    make app app-install             # our app (debug build, network bridge to the fake)
+    make app app-install             # our app, debug build
     make e2e                         # the app's scenarios
-    make sim                         # a simulated Disco instead of the test pattern (after make fake)
-    make sim SIM_ENGINE=gazebo; make sim-view   # Gazebo, and the line-of-sight view
-    make emu-usb                     # the emulator with the real USB accessory path
-    make real-sc2                    # the PC as a Disco for your real SkyController 2 (pair it in the app)
-    make stop                        # everything down
+    make sim                         # the simulated Disco instead of the test pattern (after make fake)
+    make sim SIM_ENGINE=gazebo; make sim-view   # Gazebo, and the view from the ground
+    make emu-usb                     # the emulator with the real USB path
+    make real-sc2                    # the PC as a Disco for your real SkyController 2
+    make stop                        # stop everything
 
-The fake Disco's settings, states and flight are modelled on the Disco's
-firmware (`../NOTES.md` section 22); the USB path is in section 20, the
-simulator in sections 21 and 25, the real SkyController 2 flying the
-simulator in sections 43 and 44. [../docs/QUICKSTART.md](../docs/QUICKSTART.md)
-has the recipes, including your own phone against the fakes by USB or
-Wi-Fi.
+More in `../NOTES.md`:
+
+- the fake Disco follows the Disco's firmware: section 22
+- the USB path: section 20
+- the simulator: sections 21 and 25
+- your real SkyController 2 flying the simulator: sections 43 and 44
+
+[../docs/QUICKSTART.md](../docs/QUICKSTART.md) has the recipes, including
+your own phone with the fakes.
