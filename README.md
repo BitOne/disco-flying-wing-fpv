@@ -49,11 +49,11 @@ simulator.
   circling time and camera action. Plans are saved by name, can be drawn
   without the Disco, and export as QGroundControl `.plan` files. The app
   checks a plan before flying it.
-- **Pairing:** the Discos the controller sees, and a connection to a new
+- **Pairing:** the Discos the controller sees (Visible Discos), and a connection to a new
   or replaced one, without FreeFlight.
 - **Flight log:** every flight is recorded on the phone, with the total
   flight time. Export as GPX, KML or CSV.
-- **Media:** the Disco's photos and videos, with thumbnails. Download them
+- **Photos and videos:** the Disco's photos and videos, with thumbnails. Download them
   to the phone's gallery, or delete them.
 - **HUD extras:** Wi-Fi signal, recording time or free storage, wind, and
   the time and battery needed to get home (GO HOME warning).

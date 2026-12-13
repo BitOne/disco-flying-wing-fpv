@@ -26,8 +26,8 @@ android {
         applicationId = "io.github.bitone.discofpv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.4.1"
+        versionCode = 8
+        versionName = "0.4.2"
         // libsdkcore.so exists for these ABIs only (emulator, phones).
         ndk { abiFilters += listOf("x86_64", "arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

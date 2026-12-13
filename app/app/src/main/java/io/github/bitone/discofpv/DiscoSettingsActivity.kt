@@ -121,6 +121,12 @@ class DiscoSettingsActivity : Activity() {
         wifiNote = text(R.style.SettingNote, "")
         text(R.style.SettingNote, getString(R.string.disco_wifi_power_note), 6)
 
+        text(R.style.Section, getString(R.string.cal_title), 24)
+        row {
+            startActivity(android.content.Intent(this, CalibrationActivity::class.java)
+                .putExtra(DroneScreenActivity.EXTRA_DRONE_UID, intent.getStringExtra(DroneScreenActivity.EXTRA_DRONE_UID)))
+        }.text = getString(R.string.cal_button)
+
         text(R.style.Section, getString(R.string.fw_title), 24)
         firmware = row {
             startActivity(android.content.Intent(this, FirmwareActivity::class.java)

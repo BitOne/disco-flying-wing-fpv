@@ -74,6 +74,6 @@ class CenterIndicatorView @JvmOverloads constructor(
     private companion object {
         /** Horizontal field of view of the stream, degrees (CameraSettingsChanged). */
         const val FOV_DEG = 80f
-        const val SHOW_DEG = 2.0
+        const val SHOW_DEG = 0.5
     }
 }

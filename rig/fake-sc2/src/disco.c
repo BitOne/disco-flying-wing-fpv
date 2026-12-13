@@ -297,7 +297,7 @@ static void send_pitot(struct disco *d)
 {
 	SEND(arsdk_cmd_send_Common_CalibrationState_PitotCalibrationStateChanged(ITF,
 			d->pitot_calibrating ?
-			ARSDK_COMMON_CALIBRATIONSTATE_PITOTCALIBRATIONSTATECHANGED_STATE_IN_PROGRESS :
+			ARSDK_COMMON_CALIBRATIONSTATE_PITOTCALIBRATIONSTATECHANGED_STATE_READY :
 			(d->failures & DISCO_FAIL_PITOT) ?
 			ARSDK_COMMON_CALIBRATIONSTATE_PITOTCALIBRATIONSTATECHANGED_STATE_REQUIRED :
 			ARSDK_COMMON_CALIBRATIONSTATE_PITOTCALIBRATIONSTATECHANGED_STATE_DONE,
@@ -752,7 +752,7 @@ static void pitot_calibration(struct disco *d, int start)
 		LOGI("pitot calibration started");
 		d->pitot_calibrating = 1;
 		SEND(arsdk_cmd_send_Common_CalibrationState_PitotCalibrationStateChanged(ITF,
-				ARSDK_COMMON_CALIBRATIONSTATE_PITOTCALIBRATIONSTATECHANGED_STATE_IN_PROGRESS, 0));
+				ARSDK_COMMON_CALIBRATIONSTATE_PITOTCALIBRATIONSTATECHANGED_STATE_READY, 0));
 		if (d->magneto_step == 0)
 			pomp_timer_set(d->calib_timer, PITOT_MS);
 	} else if (!start && d->pitot_calibrating) {

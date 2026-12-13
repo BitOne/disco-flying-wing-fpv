@@ -53,7 +53,9 @@ class HudAlertsTest {
     fun cameraTiltShownWhenNotLevel() {
         assertNull(HudAlerts.camera(null))
         assertNull(HudAlerts.camera(0.4))
-        assertEquals("CAM -20", HudAlerts.camera(-19.6))
+        assertEquals("TILT -20°", HudAlerts.camera(-19.6))
+        assertEquals("TILT +1°", HudAlerts.camera(1.0))
+        assertEquals("TILT -1°", HudAlerts.camera(-0.6))
     }
 
     @Test

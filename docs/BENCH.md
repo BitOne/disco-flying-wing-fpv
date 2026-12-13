@@ -1,4 +1,4 @@
-# Bench checklist (app 0.3.0)
+# Bench checklist (app 0.4.2)
 
 Everything here has only been tested against the fake SkyController 2
 and Disco, built from firmware 1.7.1 (Disco) and 1.0.9 (controller).
@@ -10,15 +10,20 @@ true: a flight plan start takes off, and the Disco settings, Wi-Fi
 country and RC receiver screens write to the Disco.
 
 Mark each line ok, failed (with what happened) or skipped, and bring
-the results back for `NOTES.md`.
+the results back for `NOTES.md`. The first bench (2026-12-13, app
+0.4.1) is in `NOTES.md`, "Bench with the real Disco, part A".
+
+FreeFlight is not needed: the app has the settings, the calibrations and
+the media that FreeFlight had.
 
 ## 0. Before
 
 - [ ] **Remove the propeller.** It stays off for all of part A.
-- [ ] Install `out/disco-fpv-0.3.0.apk`. It is signed with the same key
-  as 0.2.0, so it updates in place and keeps the settings and plans.
-- [ ] Check the Disco's own settings once in FreeFlight: geofence, return
-  home altitude and delay. Write them down, because part A changes some.
+- [ ] Install `out/disco-fpv-0.4.2.apk`. It is signed with the same key
+  as the earlier versions, so it updates in place and keeps the settings
+  and plans.
+- [ ] Open Disco settings in the app and write down the geofence, the
+  return home altitude and delay. Part A changes some.
 - [ ] Work outdoors with a clear sky, so both the Disco and the phone get
   a GPS fix.
 - [ ] Record logcat for the whole session. The phone's USB port is taken
@@ -35,10 +40,14 @@ the results back for `NOTES.md`.
 - [ ] Video shows in the flight view and in the headset view.
 - [ ] The firmware versions on screen are the Disco's 1.7.1 and the
   controller's.
-- [ ] Telemetry: battery, GPS and alarms match FreeFlight.
+- [ ] Telemetry: battery, GPS and alarms make sense.
+- [ ] Calibration (Disco settings, Calibration): the airspeed sensor
+  (hold the Disco vertical, nose up, 5 s), the Disco's compass (three
+  axes), the level on a flat surface, the controller's compass. Note what
+  each step reports, and whether the PITOT warning goes away.
 - [ ] Pull and replug the cable 5 times. The video comes back each time,
   and the HUD flags the outage.
-- [ ] Move the tilt slider through its range. The horizon and the CAM
+- [ ] Move the tilt slider through its range. The horizon and the TILT
   value match the picture.
 - [ ] HUD: Wi-Fi signal, recording time or free storage, battery to get
   home.
@@ -48,7 +57,8 @@ the results back for `NOTES.md`.
 ### The controller and the app (section 29, steps 3, 4; T8.3)
 
 - [ ] Unplug the phone, then force stop the app. In both cases the
-  sticks still move the control surfaces.
+  controller still flies the Disco. The surfaces do not move with the
+  sticks on the ground, so this needs a flight (part B).
 - [ ] With the app in front: the take-off/land, return home, loiter and
   record buttons act on the Disco, and the map, HUD and recenter buttons
   work.
@@ -59,9 +69,9 @@ the results back for `NOTES.md`.
 
 ### Disco settings, Wi-Fi (T9.1, T9.2)
 
-- [ ] Each setting the app shows matches FreeFlight: geofence, maximum
-  altitude and distance, return home delay and home type, circling
-  direction and altitude.
+- [ ] Each setting the app shows makes sense: geofence, maximum altitude
+  and distance, return home delay and home type, circling direction and
+  altitude.
 - [ ] Change one value, reconnect, and check it stayed. Then put it
   back.
 - [ ] Wi-Fi country and outdoor mode: the Disco's Wi-Fi restarts and the
@@ -69,8 +79,9 @@ the results back for `NOTES.md`.
 
 ### Media (T9.6)
 
-- [ ] Record a short video and take a photo from the controller. Both
-  show in the media list.
+- [ ] Record a short video (B) and take a photo (A) from the controller.
+  The HUD shows the red REC dot, then PHOTO. Both show in Photos and
+  videos.
 - [ ] Download them to the gallery, cancel one download partway, then
   delete one.
 
@@ -89,7 +100,7 @@ stay **within 2 km** and inside the flying zone.
   - [ ] whether "The Disco refused the plan file." appears. If it
     does, remove the steps one at a time (speed first, then the photos,
     then circling) to find which one the firmware rejects;
-  - [ ] what the controller and FreeFlight show next, and how the plan
+  - [ ] what the controller and the app show next, and how the plan
     stops on the ground.
 - [ ] The same with a plan using only plain waypoints, as a control.
 - [ ] A waypoint beyond the flying zone: the app refuses it ("beyond its

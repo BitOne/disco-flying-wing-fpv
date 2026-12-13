@@ -1,0 +1,36 @@
+name: Disco FPV calibrates the Disco and the controller
+description: >
+  Needs `make fake`, `make video` and `make emu`. Disco settings, Calibrate
+  the sensors: the airspeed sensor (pitot) and the compass, both reported
+  as needing a calibration by the fake Disco, then calibrated (the pitot
+  answers ready, then done; the compass asks for each axis in turn), and
+  the level (flat trim). FreeFlight Pro did these; the app replaces it.
+app:
+  package: io.github.bitone.discofpv
+  activity: .MainActivity
+steps:
+  - send: [drone_link ok, flying_state landed, fail pitot, fail magneto]
+  - restart_app
+  - expect_texts: ["DISCO-FAKE01 (DISCO): CONNECTED"]
+    timeout: 20000
+  - tap_text: Disco settings
+  - tap_text: Calibrate the sensors
+  - expect_texts: ["AIRSPEED SENSOR (PITOT)", "Calibration required."]
+  - screenshot: calibration
+  - tap_text: Calibrate the airspeed sensor
+  - expect_texts: ["Hold the Disco vertical and still for 5 seconds."]
+  - expect_fake: "pitot=0"
+    query: disco
+    timeout: 10000
+  - tap_text: Calibrate the Disco compass
+  - expect_fake: "magneto=1"
+    query: disco
+  - expect_texts: ["Cancel"]
+  - expect_fake: "magneto=0"
+    query: disco
+    timeout: 15000
+  - tap_text: Set the level now
+  - expect_texts: ["Level set."]
+    timeout: 10000
+  - screenshot: calibrated
+  - send: [fail pitot off, fail magneto off]

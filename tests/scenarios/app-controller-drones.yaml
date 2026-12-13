@@ -2,7 +2,7 @@ name: Disco FPV pairs the SkyController 2 with another Disco
 description: >
   Needs `make fake`, `make video` and `make emu`. Two more Discos in the
   fake controller's range (`drone_add`, one with a password); Settings,
-  Discos the controller sees: the list (the connected one first), a
+  Visible Discos: the list (the connected one first), a
   connection to the new Disco (the fake Disco then takes its name and
   serial, as the PC does for a real controller with make real-sc2), the
   password asked for the secured one, and back to the first Disco.
@@ -16,7 +16,7 @@ steps:
   - expect_texts: ["DISCO-FAKE01 (DISCO): CONNECTED"]
     timeout: 20000
   - tap_text: Settings
-  - tap_text: Discos the controller sees
+  - tap_text: Visible Discos
   - expect_texts:
       - "3 Disco(s) in range"
       - "PI040416FAKE0001: connected, strong signal (-40 dBm)"
@@ -38,7 +38,7 @@ steps:
   - expect_texts: ["DISCO-123456 (DISCO): CONNECTED"]
     timeout: 15000
   - tap_text: Settings
-  - tap_text: Discos the controller sees
+  - tap_text: Visible Discos
   - tap_text: DISCO-654321
   - expect_texts: ["Password of DISCO-654321"]
   - back

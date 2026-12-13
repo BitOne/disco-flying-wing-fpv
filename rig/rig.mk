@@ -128,8 +128,8 @@ disco-scan: wifi-ap-image ## Read the real Disco's SSID and serial from its beac
 $(FAKE_DISCO):
 	@mkdir -p $(OUT)
 	@id=$$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n'); ID=$$(echo $$id | tr a-f A-F); \
-	printf 'DISCO_SSID=DISCO-%s\nDISCO_SERIAL=PI040409FAKE%s\nDISCO_BSSID=a0:14:3d:%s\nDISCO_SECURITY=open\n' \
-		$$ID $$ID $$(echo $$id | sed 's/../&:/g; s/:$$//') > $@
+	printf 'DISCO_SSID=DISCO-999\nDISCO_SERIAL=PI040409FAKE%s\nDISCO_BSSID=a0:14:3d:%s\nDISCO_SECURITY=open\n' \
+		$$ID $$(echo $$id | sed 's/../&:/g; s/:$$//') > $@
 	@echo "generated $@:"; cat $@
 
 .PHONY: real-sc2

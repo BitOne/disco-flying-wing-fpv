@@ -40,6 +40,8 @@ class HudBinder(
 ) {
     private var model = HudModel(lastFix = lastFixStore?.load())
     private var alertInputs = HudAlerts.Inputs()
+    private var lastPhotoState: String? = null
+    private var lastPhotoId: String? = null
     private var hadFix = false
 
     private val estimator = FlightEstimator()
@@ -162,6 +164,11 @@ class HudBinder(
                 null
             }
             update { it.copy(recordingSinceMs = since) }
+            val photo = c?.photoState()
+            val taken = PhotoEvents.taken(lastPhotoState, lastPhotoId, photo?.get()?.name, photo?.latestMediaId())
+            lastPhotoState = photo?.get()?.name
+            lastPhotoId = photo?.latestMediaId()
+            if (taken) update { it.copy(photosTaken = it.photosTaken + 1) }
         }
         drone.getPeripheral(RemovableUserStorage::class.java) { s ->
             update { it.copy(storageFree = s?.availableSpace?.takeIf { v -> v >= 0 && s.mediaInfo != null }) }

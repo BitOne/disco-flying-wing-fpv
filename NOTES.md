@@ -3603,6 +3603,88 @@ App changes:
 - The warning for refused buttons shows for 10 seconds when the screen
   opens or the list changes, no longer all the time.
 
+### Bench with the real Disco, part A (2026-12-13)
+
+App 0.4.1 on a Fairphone 5 (Android 15), Disco 1.7.1 (hardware HW_04,
+motor 6.6.R.1), SkyController 2 1.0.9. Propeller off, indoors. The phone's
+log was recorded over wireless debugging, kept outside the repository.
+
+- Connection: the controller asks to open the app when switched on. No
+  crash.
+- Video: ok in the flight view and in the headset view. Head tracking and
+  the recentre button (rear left) work.
+- Telemetry: battery, controller battery, link, SD card, GPS satellites
+  and camera tilt shown.
+- PITOT warning: the Disco sends `PitotCalibrationStateChanged
+  State=REQUIRED`. The app has no calibration screen; FreeFlight did it.
+- Two "DISCO-007377" lines on the main screen, one CONNECTED and one
+  CONNECTING. Not explained yet. The controller itself sees only one Disco (in range,
+  connected, strong signal), so the second line comes from the phone's
+  own GroundSdk store.
+- The screen "Discos the controller sees" is renamed "Visible Discos".
+- Tilt slider: works. The centre target and the CAM value were hidden
+  within 2 degrees, so three slider steps (-1, 0, +1) looked centred. Now
+  hidden only below 0.5 degree.
+- Tilt slider in the headset view, head tracking on: it works too.
+- Cable pulled and plugged back 5 times: the link came back each time.
+- Elevons: they do not move with the sticks on the ground, so the stick
+  check with the app unplugged or stopped could not be done this way.
+- Photo and video from the controller's A and B: both listed in the
+  media screen. No sign on the HUD that a photo was taken.
+- FreeFlight is not on the phone (too old for it), so the checklist
+  steps that compare with FreeFlight cannot be done.
+
+Changes from this bench (app 0.4.2):
+- A calibration screen (Disco settings, Calibration), since FreeFlight
+  did these: the airspeed sensor (pitot, hold the Disco vertical 5 s),
+  the Disco's compass (three axes, `MagnetometerWith3StepCalibration`),
+  the level (flat trim, `ManualFlightPilotingItf.flatTrim`) and the
+  controller's compass (`MagnetometerWith1StepCalibration`). The Disco's
+  commands have no gyroscope calibration, and FreeFlight Pro had none for
+  the Disco. Not yet tried on the real Disco.
+- A red dot and "REC" near the top of the HUD in every mode and in the
+  headset while recording; "PHOTO" flashes when a photo is taken.
+- "CAM -12" is now "TILT -12°" ("TILT +1°" up, "TILT R30 -20°" with
+  head tracking): CAM read like a camera number.
+- "Media" is now "Photos and videos".
+- The PC's fake Disco (DISCO=fake) is now named DISCO-999, so it cannot
+  be mistaken for a real Disco. The double DISCO-007377 line on the main
+  screen most likely comes from the fake run with the real Disco's name
+  (DISCO=real); the app now logs each known Disco's uid to confirm it.
+- Wish for later: on-screen feedback when the sticks ask for more or less
+  speed or a climb or dive.
+
+The real controller's mapping for the Disco (product 2318), from the
+log:
+
+| Input | Action |
+| --- | --- |
+| Left stick, sideways (axis 0) | YAW |
+| Left stick, up and down (axis 1) | PITCH (climb or dive) |
+| Right stick, sideways (axis 2) | ROLL |
+| Right stick, up and down (axis 3) | GAZ (speed) |
+| Left slider (axis 4) | CAMERA_TILT |
+| Settings button | APP_1 |
+| Return home, take-off/land | RETURN_HOME, TAKEOFF_LAND |
+| B | VIDEO_RECORD |
+| A | TAKE_PICTURE |
+| Rear left, rear right | APP_2, APP_6 |
+| Right slider ends | CAMERA_EXPOSITION_DEC, _INC |
+
+All axes linear, none inverted. The fake had pitch and gaz on the other
+sticks, A and B free, and the settings button as APP_0. It now matches
+this table.
+
+### FreeFlight's pitot calibration
+
+From the decompiled FreeFlight Pro (`DroneCalibrationUiController`): one
+Calibrate button starts the pitot calibration first
+(`Calibration.PitotCalibration 1`). When the Disco answers `ready`,
+FreeFlight says "Please keep your drone in a vertical position for 5
+seconds". On `done` it starts the magnetometer calibration, axis by axis.
+FreeFlight counts the Disco as calibrated when both are done. Parrot's
+printed guide does not describe the pitot step.
+
 ### Frame differences still open
 
 Our copied beacon against the real one (section 48): HT capabilities

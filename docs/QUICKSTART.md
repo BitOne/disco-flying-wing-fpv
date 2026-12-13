@@ -144,8 +144,8 @@ make sim             # or make video for the test pattern
 ```
 
 Then switch the controller on, plug the phone, open the app. The first
-time, pair the controller with the PC's Disco: Settings, Discos the
-controller sees, tap it, Connect. The controller then joins it by itself
+time, pair the controller with the PC's Disco: Settings, Visible Discos,
+tap it, Connect. The controller then joins it by itself
 each time. `make real-sc2-stop` (or `make stop`) ends it. To go back to
 your Disco, switch it on and pick it on the same screen.
 

@@ -22,13 +22,13 @@ steps:
   - send: [axis left_slider 0]
   - expect_fake: tilt=-80
     query: disco
-  - expect_texts: ["CAM -80"]
+  - expect_texts: ["TILT -80°"]
   - send: [button settings, button settings] # fighter
-  - expect_texts: ["HUD FIGHTER", "CAM -80"]
+  - expect_texts: ["HUD FIGHTER", "TILT -80°"]
   - screenshot: fighter-camera-down
   # back up, to the other limit
   - send: [axis left_slider 100]
   - wait: 9000
   - send: [axis left_slider 0]
-  - expect_texts: ["CAM 80"]
+  - expect_texts: ["TILT +80°"]
   - screenshot: fighter-camera-up

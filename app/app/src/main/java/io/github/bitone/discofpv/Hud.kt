@@ -21,6 +21,7 @@ class Hud(private val root: View, mode: HudMode) {
     private val fighter: FighterHudView = root.findViewById(R.id.hud_fighter)
     private val map: MapHudView = root.findViewById(R.id.hud_map)
     private val center: CenterIndicatorView = root.findViewById(R.id.hud_center)
+    private val rec: RecordDotView = root.findViewById(R.id.hud_rec)
     private val alerts: TextView = root.findViewById(R.id.hud_alerts)
     private val banner: TextView = root.findViewById(R.id.hud_mode_banner)
     private val hideBanner = Runnable { banner.visibility = View.GONE }
@@ -75,6 +76,7 @@ class Hud(private val root: View, mode: HudMode) {
         fighter.area = area
         map.area = area
         center.area = area
+        rec.area = area
     }
 
     private fun announce(text: String) {
@@ -111,11 +113,13 @@ class Hud(private val root: View, mode: HudMode) {
     }
 
     fun render(m: HudModel) {
+        if (m.photosTaken > last.photosTaken) announce("PHOTO")
         last = m
         minimal.model = m
         fighter.model = m
         map.model = m
         center.model = m
+        rec.model = m
         text(R.id.hud_state, HudFormat.stateLine(m.connected, m.flyingState), warning = !m.connected)
         text(R.id.hud_altitude, HudFormat.altitude(m.altitude))
         text(R.id.hud_air_speed, HudFormat.airSpeed(m.airSpeed))

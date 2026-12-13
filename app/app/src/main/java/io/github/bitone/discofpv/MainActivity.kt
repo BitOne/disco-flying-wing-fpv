@@ -6,6 +6,7 @@ package io.github.bitone.discofpv
 
 import android.app.Activity
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -117,6 +118,7 @@ class MainActivity : Activity() {
         }
         groundSdk.getDroneList({ true }) { list ->
             val drones = list.orEmpty()
+            Log.i(TAG, "drones: " + drones.joinToString { "${it.uid} ${it.name} ${it.state.connectionState}" })
             droneStatus.text = describe(drones.map { Device(it.name, it.model.toString(), it.state) })
             dot(droneDot, drones.map { it.state.connectionState })
             connectedDroneUid = drones.firstOrNull {
@@ -172,4 +174,8 @@ class MainActivity : Activity() {
         } else {
             devices.joinToString("\n") { "${it.name} (${it.model}): ${it.state.connectionState}" }
         }
+
+    private companion object {
+        const val TAG = "Main"
+    }
 }

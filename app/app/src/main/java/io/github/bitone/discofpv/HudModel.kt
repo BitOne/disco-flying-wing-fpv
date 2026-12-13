@@ -25,6 +25,7 @@ data class HudModel(
     val rcBattery: Int? = null,        // %
     val rssi: Int? = null,             // dBm, the Disco's Wi-Fi signal
     val recordingSinceMs: Long? = null, // video recording started at (epoch ms), null when not recording
+    val photosTaken: Int = 0,
     val storageFree: Long? = null,     // bytes free on the Disco
     val northSpeed: Double? = null,    // m/s, ground velocity
     val eastSpeed: Double? = null,     // m/s

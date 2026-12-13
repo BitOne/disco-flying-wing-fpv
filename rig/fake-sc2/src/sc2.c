@@ -48,28 +48,28 @@ static const char *const s_axes[SC2_AXES] = {
 };
 
 /*
- * The Disco's default mapping (assumed, see sc2.h): mode 2 sticks (left:
- * throttle and the loiter direction, right: roll and pitch), the left
- * slider tilts the camera, the right slider's ends set the exposure, the
- * A takes a picture and B records (as the real controller's HUD warnings
- * showed), return home and take-off/land on their labelled buttons, the
- * others for the app.
+ * The Disco's default mapping, as the real controller (1.0.9) reports it:
+ * left stick yaw (sideways) and pitch (up and down: climb or dive), right
+ * stick roll and gaz (speed), the left slider tilts the camera, the right
+ * slider's ends set the exposure, return home and take-off/land on their
+ * labelled buttons, B records, A takes a picture, settings and the rear
+ * buttons for the app (APP_1, APP_2, APP_6).
  */
 static const struct sc2_mapping s_disco_default[] = {
 	{ 0, AA(ROLL), 2, 0 },
-	{ 0, AA(PITCH), 3, 0 },
+	{ 0, AA(PITCH), 1, 0 },
 	{ 0, AA(YAW), 0, 0 },
-	{ 0, AA(GAZ), 1, 0 },
+	{ 0, AA(GAZ), 3, 0 },
 	{ 0, AA(CAMERA_TILT), 4, 0 },
 	{ 0, BA(RETURN_HOME), -1, B(1) },
 	{ 0, BA(TAKEOFF_LAND), -1, B(2) },
-	{ 0, BA(TAKE_PICTURE), -1, B(4) },
 	{ 0, BA(VIDEO_RECORD), -1, B(3) },
+	{ 0, BA(TAKE_PICTURE), -1, B(4) },
 	{ 0, BA(CAMERA_EXPOSITION_DEC), -1, B(10) },
 	{ 0, BA(CAMERA_EXPOSITION_INC), -1, B(11) },
-	{ 0, BA(APP_0), -1, B(0) },
-	{ 0, BA(APP_1), -1, B(5) },
-	{ 0, BA(APP_2), -1, B(6) },
+	{ 0, BA(APP_1), -1, B(0) },
+	{ 0, BA(APP_2), -1, B(5) },
+	{ 0, BA(APP_6), -1, B(6) },
 };
 
 int sc2_button_bit(const char *name)

@@ -71,6 +71,10 @@
         android:id="@+id/hud_center"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
+    <io.github.bitone.discofpv.RecordDotView
+        android:id="@+id/hud_rec"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <TextView
         android:id="@+id/hud_alerts"

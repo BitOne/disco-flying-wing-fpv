@@ -31,7 +31,7 @@ expect PictureEventChanged | Event=TAKEN 2000
 mark
 send Mapper.Reset_mapping 2318
 expect Action=TAKE_PICTURE | Buttons=16
-ctrl_expect a3:17 sc2
+ctrl_expect a1:17,a0:18,a3:19 sc2
 
 # the left slider tilts the camera (mapped CAMERA_TILT)
 mark
@@ -40,10 +40,10 @@ expect Ardrone3.CameraState.OrientationV2 | Tilt=-2
 wait 1500
 ctrl axis left_slider 0
 ctrl_expect tilt=-3 disco
-# the settings button is the app's (APP_0)
+# the settings button is the app's (APP_1, as on the real controller)
 mark
 ctrl button settings
-expect Mapper.Application_button_event | Action=APP_0
+expect Mapper.Application_button_event | Action=APP_1
 
 # grabbed inputs go to the app instead
 mark

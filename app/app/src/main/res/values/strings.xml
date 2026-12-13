@@ -17,7 +17,7 @@
     <string name="setting_clear_log">Delete the log</string>
     <string name="log_saved">Log saved</string>
     <string name="log_save_failed">The log could not be saved</string>
-    <string name="controller_drones_title">Discos the controller sees</string>
+    <string name="controller_drones_title">Visible Discos</string>
     <string name="controller_drones_search">Search again</string>
     <string name="controller_drones_note">The controller joins the Disco picked here, and then joins it by itself each time. Your other Discos stay known: pick one here to go back to it.</string>
     <string name="controller_drones_in_range">In range</string>
@@ -155,6 +155,40 @@
     <string name="disco_wifi_unavailable">Not reported by this Disco.</string>
     <string name="disco_range">Between %1$d and %2$d</string>
     <string name="main_hint_ready_wifi">Ready, over this phone\'s Wi-Fi: the range is short, keep the Disco close.</string>
+    <!-- calibrations (CalibrationActivity) -->
+    <string name="cal_title">Calibration</string>
+    <string name="cal_button">Calibrate the sensors</string>
+    <string name="cal_intro">What FreeFlight Pro calibrated. Do it outdoors, away from metal and cars, with the Disco on the ground and the propeller off.</string>
+    <string name="cal_waiting">Waiting for the Disco to connect again.</string>
+    <string name="cal_landed_only">The Disco must be on the ground.</string>
+    <string name="cal_unavailable">Not reported by the Disco.</string>
+    <string name="cal_required">Calibration required.</string>
+    <string name="cal_done">Calibrated.</string>
+    <string name="cal_failed">Failed. Start again.</string>
+    <string name="cal_cancel">Cancel</string>
+    <string name="cal_pitot_section">Airspeed sensor (pitot)</string>
+    <string name="cal_pitot_start">Calibrate the airspeed sensor</string>
+    <string name="cal_pitot_running">Hold the Disco vertical and still for 5 seconds.</string>
+    <string name="cal_pitot_how">Press, then hold the Disco vertical, nose up, and still, for 5 seconds, out of the wind. The Disco needs it for return home and flight plans.</string>
+    <string name="cal_compass_section">Disco compass</string>
+    <string name="cal_compass_start">Calibrate the Disco compass</string>
+    <string name="cal_compass_wait">Starting…</string>
+    <string name="cal_compass_roll">Turn the Disco around its roll axis (nose to tail), full turns, until the next step shows.</string>
+    <string name="cal_compass_pitch">Turn the Disco around its pitch axis (wing tip to wing tip), full turns, until the next step shows.</string>
+    <string name="cal_compass_yaw">Turn the Disco around its yaw axis, flat, full turns, until the next step shows.</string>
+    <string name="cal_compass_how">Three steps, one axis at a time. Hold the Disco away from your body and from metal.</string>
+    <string name="cal_trim_section">Level (flat trim)</string>
+    <string name="cal_trim_start">Set the level now</string>
+    <string name="cal_trim_done">Level set.</string>
+    <string name="cal_trim_not_done">Level not set in this session.</string>
+    <string name="cal_trim_how">Put the Disco on a flat, level surface, then press. Its accelerometers take this attitude as level.</string>
+    <string name="cal_rc_section">SkyController 2 compass</string>
+    <string name="cal_rc_start">Calibrate the controller compass</string>
+    <string name="cal_rc_none">No controller connected.</string>
+    <string name="cal_rc_unavailable">Not reported by the controller.</string>
+    <string name="cal_rc_progress">Roll %1$d %%, pitch %2$d %%, yaw %3$d %%</string>
+    <string name="cal_rc_how">Turn the controller around its three axes until each reaches 100 %. It points the return to the pilot.</string>
+    <string name="cal_gyro_note">No gyroscope calibration: the Disco\'s commands have none, and FreeFlight Pro had none for the Disco. Keep the Disco still for a few seconds after switching it on.</string>
     <!-- flights recorded on the phone (FlightsActivity) -->
     <string name="flights_button">Flights</string>
     <string name="flights_title">Flights</string>
@@ -174,7 +208,7 @@
     <string name="flights_exported">%1$s file saved.</string>
     <string name="flights_export_failed">The %1$s file could not be saved.</string>
     <!-- the Disco's photos and videos (MediaActivity) -->
-    <string name="media_button">Media</string>
+    <string name="media_button">Photos and videos</string>
     <string name="media_title">Photos and videos</string>
     <string name="media_storage">Disco storage: %1$s free of %2$s</string>
     <string name="media_storage_unknown">Disco storage: unknown</string>

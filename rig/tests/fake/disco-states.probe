@@ -62,7 +62,7 @@ expect MagnetoCalibrationStateChanged | XAxisCalibration=1 | YAxisCalibration=1 
 expect MagnetoCalibrationStartedChanged | Started=0
 expect MagnetoCalibrationRequiredState | Required=0
 send Common.Calibration.PitotCalibration 1
-expect PitotCalibrationStateChanged | State=IN_PROGRESS
+expect PitotCalibrationStateChanged | State=READY
 expect PitotCalibrationStateChanged | State=DONE 5000
 send Ardrone3.Piloting.FlatTrim
 expect Ardrone3.PilotingState.FlatTrimChanged

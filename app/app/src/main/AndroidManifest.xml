@@ -52,6 +52,9 @@
             android:name=".DiscoSettingsActivity"
             android:exported="false" />
         <activity
+            android:name=".CalibrationActivity"
+            android:exported="false" />
+        <activity
             android:name=".FlightsActivity"
             android:exported="false" />
         <activity
