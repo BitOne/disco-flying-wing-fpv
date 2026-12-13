@@ -94,6 +94,7 @@ channel_of() {
 }
 
 BROADCOM_ELEMENT=dd090010180202004c0000
+DISCO_11H_ELEMENTS=${DISCO_11H_ELEMENTS-23021100200100}
 
 # Prints the vendor element of the Disco's beacon for a serial number.
 beacon_element() {
@@ -128,7 +129,8 @@ cleanup() {
 # AP_HT=0 (no 802.11n and WMM), AP_BEACON_INT (ms), AP_PROBE_RESP=0
 # (beacons only) and AP_RATES=ofdm (6 Mbps and up, 6 Mbps basic).
 # AP_LIKE_DISCO=1 copies the real Disco's beacon (NOTES.md section 48):
-# 802.11h spectrum management with a power constraint, country FR unless
+# 802.11h spectrum management with a power constraint and a TPC report
+# (hostapd adds these on 5 GHz only), country FR unless
 # DISCO_COUNTRY says otherwise, 6 Mbps as the only legacy rate, and
 # Broadcom's vendor element.
 ap() {
@@ -176,7 +178,7 @@ ap() {
 			echo "country_code=$DISCO_COUNTRY"
 			echo "ieee80211d=1"
 		fi
-		echo "vendor_elements=$(beacon_element "$DISCO_SERIAL")${AP_LIKE_DISCO:+$BROADCOM_ELEMENT}"
+		echo "vendor_elements=$(beacon_element "$DISCO_SERIAL")${AP_LIKE_DISCO:+$DISCO_11H_ELEMENTS$BROADCOM_ELEMENT}"
 		if [ -n "${DISCO_KEY:-}" ]; then
 			echo "wpa=2"
 			echo "wpa_key_mgmt=WPA-PSK"

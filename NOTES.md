@@ -3358,6 +3358,20 @@ beacon: spectrum management with a power constraint, country FR, 6 Mbps
 as the only legacy rate, and the Broadcom element. Test it with
 `make real-sc2`, the real Disco off.
 
+Two things were needed for that:
+- hostapd 2.10 sets the spectrum management bit on 5 GHz only
+  (`src/ap/ieee802_11.c`, `hostapd_own_capab_info`). The wifi-ap image
+  rebuilds Debian's hostapd from its source without that 5 GHz condition.
+  hostapd does not add the power constraint and TPC report elements on
+  2.4 GHz either, so they go in as raw elements.
+- The kernel refused the beacon (-22) with the power constraint before
+  the TPC report, and took it the other way round. Each alone was fine.
+
+Checked from hostapd's log: capability 0x0501, rates 0x8c only, country
+FR, TPC report, power constraint, Parrot and Broadcom elements.
+`out/real-disco.env` holds the real Disco's SSID, serial and BSSID from
+its beacon, plus `AP_LIKE_DISCO=1`.
+
 ## Sources
 
 - Disco firmware 1.7.1: https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf
