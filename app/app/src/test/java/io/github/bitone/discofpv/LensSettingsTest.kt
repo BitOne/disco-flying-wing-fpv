@@ -34,4 +34,16 @@ class LensSettingsTest {
         // preferences store floats: 0.35f is 0.3499999940395355
         assertEquals("RIGHT 0.40", LensSettings(right = 0.35f.toDouble()).stepRight(1).rightText())
     }
+
+    @Test
+    fun zoomStepsStayInRange() {
+        var s = LensSettings()
+        assertEquals("ZOOM 100 %", s.zoomText())
+        repeat(3) { s = s.stepZoom(1) }
+        assertEquals("ZOOM 115 %", s.zoomText())
+        repeat(30) { s = s.stepZoom(1) }
+        assertEquals(LensSettings.ZOOM_MAX, s.zoom, 0.0)
+        repeat(40) { s = s.stepZoom(-1) }
+        assertEquals(LensSettings.ZOOM_MIN, s.zoom, 1e-12)
+    }
 }

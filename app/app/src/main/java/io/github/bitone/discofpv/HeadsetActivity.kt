@@ -4,6 +4,10 @@
  */
 package io.github.bitone.discofpv
 
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.view.View
 import android.widget.TextView
 import com.parrot.drone.groundsdk.device.Drone
@@ -22,16 +26,28 @@ import com.parrot.drone.groundsdk.hmd.GsdkHmdView
  * eyes (HeadTracker).
  *
  * A tap shows the lens calibration panel (left and right lens offsets,
- * height), applied live and saved for the next sessions.
+ * height, video zoom), applied live and saved for the next sessions.
  */
 class HeadsetActivity : DroneScreenActivity() {
 
     private var hmdView: GsdkHmdView? = null
     private var tracker: HeadTracker? = null
     private var lens = LensSettings()
+    private val stats = RenderStats()
+    private val counters = LongArray(4)
+    private val main = Handler(Looper.getMainLooper())
+    private val statsTick = object : Runnable {
+        override fun run() {
+            val view = hmdView ?: return
+            view.getRenderStats(counters)
+            stats.line(SystemClock.elapsedRealtime(), view.frameCount, counters)?.let { Log.i(TAG, it) }
+            main.postDelayed(this, STATS_EVERY_MS)
+        }
+    }
 
     override fun onDroneReady(drone: Drone) {
         setContentView(R.layout.activity_headset)
+        preferFastestDisplay()
         val view: GsdkHmdView = findViewById(R.id.hmd)
         hmdView = view
         val hudView = layoutInflater.inflate(R.layout.hud_headset, null)
@@ -45,15 +61,32 @@ class HeadsetActivity : DroneScreenActivity() {
         bindLensPanel(view)
     }
 
+    /**
+     * Asks for the display's fastest refresh rate at its current resolution,
+     * so a new video frame waits less for the next refresh.
+     */
+    @Suppress("DEPRECATION")
+    private fun preferFastestDisplay() {
+        val display = windowManager.defaultDisplay ?: return
+        val current = display.mode
+        val fastest = display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
+        Log.i(TAG, "display: ${fastest.refreshRate} Hz (was ${current.refreshRate} Hz)")
+    }
+
     private fun applyLens() {
         hmdView?.apply {
             setLeftLensOffset(lens.left)
             setRightLensOffset(lens.right)
             setLensesVerticalOffset(lens.vertical)
+            setVideoZoom(lens.zoom)
         }
         findViewById<TextView>(R.id.lens_left).text = lens.leftText()
         findViewById<TextView>(R.id.lens_right).text = lens.rightText()
         findViewById<TextView>(R.id.lens_vertical).text = lens.verticalText()
+        findViewById<TextView>(R.id.lens_zoom).text = lens.zoomText()
     }
 
     private fun bindLensPanel(hmd: View) {
@@ -75,14 +108,18 @@ class HeadsetActivity : DroneScreenActivity() {
         step(R.id.lens_right_plus) { it.stepRight(1) }
         step(R.id.lens_vertical_minus) { it.stepVertical(-1) }
         step(R.id.lens_vertical_plus) { it.stepVertical(1) }
+        step(R.id.lens_zoom_minus) { it.stepZoom(-1) }
+        step(R.id.lens_zoom_plus) { it.stepZoom(1) }
     }
 
     override fun onResume() {
         super.onResume()
         tracker?.start()
+        main.post(statsTick)
     }
 
     override fun onPause() {
+        main.removeCallbacks(statsTick)
         tracker?.stop()
         super.onPause()
     }
@@ -97,5 +134,10 @@ class HeadsetActivity : DroneScreenActivity() {
     override fun onDestroy() {
         hmdView?.setStream(null)
         super.onDestroy()
+    }
+
+    private companion object {
+        const val TAG = "Headset"
+        const val STATS_EVERY_MS = 5000L
     }
 }

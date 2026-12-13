@@ -1,0 +1,53 @@
+From: disco-flying-wing-fpv
+Subject: [PATCH] mediacodec: low-latency decoding
+
+Ask the decoder to output each frame as soon as it is decoded: the
+low-latency key, Qualcomm's low-latency and picture-order keys, realtime
+priority, and the real video size instead of 640x480. Unknown keys are
+ignored by other decoders. The decoder thread also waits 1 ms instead of
+5 ms for input, so a decoded frame is picked up sooner.
+---
+diff --git a/src/vdec_mediacodec.c b/src/vdec_mediacodec.c
+index 14164c6..506df4f 100644
+--- a/src/vdec_mediacodec.c
++++ b/src/vdec_mediacodec.c
+@@ -927,7 +927,7 @@ static void *vdec_mediacodec_decoder_thread(void *ptr)
+ 
+ 		/* Get an input buffer (with timeout); just peek, the buffer
+ 		 * will be dequeued by the push_one() function */
+-		timeout = ((self->flush) && (!self->flush_discard)) ? 0 : 5;
++		timeout = ((self->flush) && (!self->flush_discard)) ? 0 : 1;
+ 		ret = vbuf_queue_peek(self->in_queue, 0, timeout, &in_buf);
+ 		if (ret == -ETIMEDOUT) {
+ 			if (self->base->configured)
+@@ -961,7 +961,7 @@ static void *vdec_mediacodec_decoder_thread(void *ptr)
+ 					      __LINE__);
+ 					eagain_warn = 1;
+ 				}
+-				usleep(5000);
++				usleep(1000);
+ 			} else {
+ 				ULOG_ERRNO("vdec_mediacodec_buffer_push_one",
+ 					   -ret);
+@@ -1261,9 +1261,19 @@ int vdec_mediacodec_set_sps_pps(struct vdec_decoder *base,
+ 					  self->mcw->mediaformat.KEY_MIME,
+ 					  VDEC_MEDIACODEC_H264_MIME_TYPE);
+ 	self->mcw->mediaformat.set_int32(
+-		mformat, self->mcw->mediaformat.KEY_WIDTH, 640);
++		mformat,
++		self->mcw->mediaformat.KEY_WIDTH,
++		base->width > 0 ? (int32_t)base->width : 640);
++	self->mcw->mediaformat.set_int32(
++		mformat,
++		self->mcw->mediaformat.KEY_HEIGHT,
++		base->height > 0 ? (int32_t)base->height : 480);
++	self->mcw->mediaformat.set_int32(mformat, "low-latency", 1);
++	self->mcw->mediaformat.set_int32(
++		mformat, "vendor.qti-ext-dec-low-latency.enable", 1);
+ 	self->mcw->mediaformat.set_int32(
+-		mformat, self->mcw->mediaformat.KEY_HEIGHT, 480);
++		mformat, "vendor.qti-ext-dec-picture-order.enable", 1);
++	self->mcw->mediaformat.set_int32(mformat, "priority", 0);
+ 	self->mcw->mediaformat.set_int32(
+ 		mformat,
+ 		self->mcw->mediaformat.KEY_MAX_INPUT_SIZE,

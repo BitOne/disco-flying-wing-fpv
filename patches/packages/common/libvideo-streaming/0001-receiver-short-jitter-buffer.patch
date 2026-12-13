@@ -1,0 +1,21 @@
+From: disco-flying-wing-fpv
+Subject: [PATCH] receiver: 5 ms jitter buffer
+
+The RTP jitter buffer held the packets after a gap for 30 ms. The video
+comes over the controller's link, which loses packets but does not
+reorder them, so a frame after a loss waited 30 ms for nothing. Hold
+them 5 ms.
+---
+diff --git a/src/vstrm_receiver.c b/src/vstrm_receiver.c
+index cbe9bb8..5cb02c0 100644
+--- a/src/vstrm_receiver.c
++++ b/src/vstrm_receiver.c
+@@ -832,7 +832,7 @@ static void vstrm_receiver_init_source(struct vstrm_receiver *self,
+ 	memset(&cfg, 0, sizeof(cfg));
+ 	cfg.clk_rate = VSTRM_RTP_H264_CLK_RATE;
+ 	/* TODO: make the delay configurable */
+-	cfg.delay = 30000;
++	cfg.delay = 5000;
+ 	res = rtp_jitter_new(&cfg, &jitter_cbs, self, &self->source.rtp_jitter);
+ 	if (res < 0)
+ 		ULOG_ERRNO("rtp_jitter_new", -res);

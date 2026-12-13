@@ -3223,6 +3223,96 @@ The reject reason is only in the controller's ulog. What its firmware
   same `netmon_bcm_restart`, which sets 6 Mbps as its only basic rate
   plus MCS 0 to 7. `AP_RATES=ofdm` comes close to that and did not help.
 
+## 47. A faster headset view (2026-12-13)
+
+On the real Disco, the flight view was fine but the headset view showed
+delays of several seconds and freezes. The emulator did not show it at
+first: its headset view measured about 105 ms glass to glass (section 28).
+
+### What the headset view did
+
+- GroundSdk's `GsdkHmdView` drew in `RENDERMODE_CONTINUOUSLY`: every
+  refresh of the display, 60 to 120 times a second on a phone, it drew the
+  video, the HUD, the lens projection and both eyes again, for a 30 fps
+  video.
+- The HUD (the overlay) was drawn in software (`Surface.lockCanvas`) on
+  the main thread at each change. The flight view draws its HUD on the GPU.
+- In the emulator, with the fake flying (`gps`, `flying_state
+  usertakeoff`, `throw` on the control socket), the HUD redraws 10 times
+  a second at 8 to 9 ms each.
+- Once, just after an emulator boot, the decoder looped: "no buffer
+  available", decoder recreated, timestamps back to 0, frozen picture,
+  watchdog restarts. That was the emulator's software decoder warming up.
+  It did not come back after an app restart.
+
+### Changes
+
+- `0009-hmd-faster-headset-view.patch` (GroundSdk):
+  - Draw on demand: on a new stream frame, a new HUD picture or a setting
+    change. A frame-ready hook on the render sink asks for the draw
+    straight from the stream thread, without the hop through the main
+    thread.
+  - The HUD overlay uses `lockHardwareCanvas`: 3.5 ms a draw instead of
+    8.5 ms in the emulator.
+  - The GL thread runs at `THREAD_PRIORITY_AUDIO` (or urgent display).
+  - `setVideoZoom`: a video zoom inside the lenses.
+  - `getRenderStats`: GL frames and time, HUD draws and time.
+- `libvideo-decode/0001-mediacodec-low-latency.patch`: MediaCodec gets
+  `low-latency`, `vendor.qti-ext-dec-low-latency.enable`,
+  `vendor.qti-ext-dec-picture-order.enable`, `priority` 0 and the real
+  video size (it was 640x480). The decoder thread waits 1 ms instead of
+  5 ms. Without these keys a Qualcomm decoder may hold frames back.
+- `libvideo-streaming/0001-receiver-short-jitter-buffer.patch`: the RTP
+  jitter buffer holds packets after a gap 5 ms instead of 30 ms.
+- The app: the headset view asks for the display's fastest refresh rate,
+  logs a line every 5 s (`fpv: video N fps, gl N fps (ms), hud N draws/s
+  (ms)`, in the saved log), and the lens panel has a zoom (70 to 150 %).
+
+In the emulator after the changes: about 26 fps of video, GL draws only
+for new content (about 30 a second), 95 ms glass to glass (7 samples),
+the headset scenarios pass. The phone numbers come from the log lines.
+Released as 0.4.1.
+
+### Picture size against FreeFlight
+
+FreeFlight (jadx of 5.2.7, `FpvGLRenderer`, `FpvEye`, `FpvController`)
+sizes each eye in mm from `xdpi` and `ydpi`, like GroundSdk. Our lens mesh
+is FreeFlight's Cockpitglasses 2 mesh. FreeFlight zooms the video by a
+"view scale", 1.25 by default, changed in its eyes calibration. At the
+defaults both pictures are about the same: ours 52.9 x 30.0 mm,
+FreeFlight 49.9 x 31.4 mm (Cockpitglasses 1) or 52.5 x 31.1 mm
+(Cockpitglasses 2). At a view scale of 1.0, FreeFlight's picture is about
+19 % wider and 27 % taller than ours. The new zoom covers that. Our render
+area stays capped at 54 x 41 mm, so a strong zoom cuts the picture's
+sides.
+
+### Take-off and landing against FreeFlight
+
+FreeFlight, like us, leaves take-off, landing, return home and emergency
+to the controller's buttons. Its own commands for a Disco are
+`UserTakeOff(1)` to start, `UserTakeOff(0)` to cancel, `Landing`, and
+`TakeOff` to cancel a landing. What we lack:
+1. The HUD shows LANDED while the Disco waits to be thrown or ramps its
+   motor (GroundSdk reports `USERTAKEOFF` as LANDED, WAITING_USER_ACTION).
+   FreeFlight shows "Throw your drone".
+2. No cancel for a landing (FreeFlight: CANCEL sends `TakeOff`).
+3. No landing type (linear or circular): GroundSdk does not decode
+   `LandingStateChanged`.
+4. The fake's take-off button sends `TakeOff`; the real controller's may
+   send `UserTakeOff`. To check on the bench.
+5. FreeFlight sends the phone's GPS (`SendControllerGPS`); we don't.
+
+### Ideas from FPV_VR_OS (Consti10), not done yet
+
+- Decode to a Surface (zero copy, OES texture) instead of byte buffers and
+  a YUV upload in pdraw: a large change.
+- Front buffer rendering with each eye drawn half a refresh apart
+  ("SuperSync"): needs `EGL_KHR_mutable_render_buffer`, 60 Hz only there.
+- A presentation time on each swap (`eglPresentationTimeANDROID`).
+- Fewer GL passes: pdraw draws to a renderbuffer, then four more passes.
+- If the decoder still holds frames: rewrite the SPS VUI
+  (`num_reorder_frames=0`, `max_dec_frame_buffering=1`).
+
 ## Sources
 
 - Disco firmware 1.7.1: https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf
@@ -3230,6 +3320,8 @@ The reject reason is only in the controller's ulog. What its firmware
 - OpenStreetMap tile usage policy: https://operations.osmfoundation.org/policies/tiles/
 - IGN Géoplateforme WMTS (orthophotos): https://geoservices.ign.fr/services-geoplateforme-diffusion
 - FPV_VR_OS: https://github.com/Consti10/FPV_VR_OS
+- LiveVideo10ms: https://github.com/Consti10/LiveVideo10ms
+- RenderingX: https://github.com/Consti10/RenderingX
 - ArduPilot Parrot Disco setup guide: https://ardupilot.org/plane/docs/airframe-disco.html
 - Controlling Parrot Disco video (ArduPilot forum): https://discuss.ardupilot.org/t/controlling-parrot-disco-video/39828
 - tridge's Disco gpio.sh: https://github.com/tridge/ardupilot/blob/pr-disco-video/Tools/Frame_params/Parrot_Disco/gpio.sh

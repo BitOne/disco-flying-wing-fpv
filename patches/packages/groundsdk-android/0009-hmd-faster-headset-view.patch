@@ -1,0 +1,461 @@
+From: disco-flying-wing-fpv
+Subject: [PATCH] hmd: faster headset view
+
+The headset view drew everything at the display's refresh rate, and drew
+the HUD in software on the main thread at each change. On a phone that is
+60 to 120 full redraws a second for a 30 fps video, and a slow HUD.
+
+- The view draws on demand: when a stream frame is ready (asked straight
+  from the stream thread, through a frame-ready hook on the render sink),
+  when the HUD changes, or when a setting changes. See-through mode keeps
+  drawing continuously.
+- The HUD overlay is drawn with a hardware canvas (lockHardwareCanvas).
+- The GL thread runs at a high priority.
+- A video zoom inside the lenses (setVideoZoom), like FreeFlight's view
+  scale.
+- Render counters (getRenderStats) for diagnosis.
+---
+diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/GsdkHmdView.java b/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/GsdkHmdView.java
+index 6cf9d04..be3927d 100644
+--- a/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/GsdkHmdView.java
++++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/GsdkHmdView.java
+@@ -577,6 +577,27 @@ public final class GsdkHmdView extends FrameLayout {
+         super.onDetachedFromWindow();
+     }
+ 
++    /**
++     * Disco FPV: zooms the video inside the lenses. Above 1 the picture is
++     * bigger and its edges may be cut by the render area.
++     *
++     * @param zoom the zoom factor, 1 (the default) for the lens model's own scale
++     */
++    public void setVideoZoom(double zoom) {
++        mRenderer.setVideoZoom((float) zoom);
++    }
++
++    /**
++     * Disco FPV: render counters since the view started, for diagnosis: GL
++     * frames drawn and the nanoseconds spent in them on the GL thread, then
++     * overlay draws and the nanoseconds spent in them on the main thread.
++     *
++     * @param out receives the four counters, in that order
++     */
++    public void getRenderStats(@NonNull long[] out) {
++        mRenderer.getRenderStats(out);
++    }
++
+     /** Disco FPV: the current stream renderer, for its frame count; main thread. */
+     @Nullable
+     private GlRenderSink.Renderer mCountedRenderer;
+@@ -599,13 +620,20 @@ public final class GsdkHmdView extends FrameLayout {
+         @Override
+         public void onRenderingMayStart(@NonNull GlRenderSink.Renderer renderer) {
+             mCountedRenderer = renderer;
++            renderer.setFrameReadyHook(mRenderer::requestFrame);
+             mRenderer.setStreamRenderer(renderer);
+         }
+ 
+         @Override
+         public void onRenderingMustStop(@NonNull GlRenderSink.Renderer renderer) {
+             mCountedRenderer = null;
++            renderer.setFrameReadyHook(null);
+             mRenderer.setStreamRenderer(null);
+         }
++
++        @Override
++        public void onFrameReady(@NonNull GlRenderSink.Renderer renderer) {
++            mRenderer.requestFrame();
++        }
+     };
+ }
+diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/LensProjection.java b/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/LensProjection.java
+index f756a99..5612c5d 100644
+--- a/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/LensProjection.java
++++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/LensProjection.java
+@@ -175,6 +175,25 @@ final class LensProjection {
+      *
+      * @param geometry rendering geometry data
+      */
++    /** Disco FPV: video zoom, 1 for the lens model's own scale. */
++    private float mZoom = 1;
++
++    /** Disco FPV: texture scale before the zoom, from the last {@link #resize}. */
++    private float mBaseTexScaleX = 1;
++    private float mBaseTexScaleY = 1;
++
++    /**
++     * Disco FPV: zooms the video inside the lens: above 1 the picture is
++     * bigger, and its edges may be cut by the render area. GL thread.
++     *
++     * @param zoom the zoom factor, 1 for none
++     */
++    void setZoom(float zoom) {
++        mZoom = zoom > 0 ? zoom : 1;
++        mTexScaleX = mBaseTexScaleX / mZoom;
++        mTexScaleY = mBaseTexScaleY / mZoom;
++    }
++
+     void resize(@NonNull Geometry geometry) {
+         if (mWidth == geometry.lensRenderWidthPx && mHeight == geometry.lensRenderHeightPx) {
+             return;
+@@ -196,6 +215,10 @@ final class LensProjection {
+         //       For now, use an empirical formula with acceptable results.
+         mTexScaleX += 0.5f - 0.5f / mTexScaleX;
+         mTexScaleY += 0.5f - 0.5f / mTexScaleY;
++        mBaseTexScaleX = mTexScaleX;
++        mBaseTexScaleY = mTexScaleY;
++        mTexScaleX /= mZoom;
++        mTexScaleY /= mZoom;
+ 
+         glBindRenderbuffer(GL_RENDERBUFFER, mGlRbo);
+         glRenderbufferStorage(GL_RENDERBUFFER, GL_RGB8, mWidth, mHeight);
+diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/Renderer.java b/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/Renderer.java
+index 5de52b1..2614c2d 100644
+--- a/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/Renderer.java
++++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/hmd/Renderer.java
+@@ -137,13 +137,21 @@ abstract class Renderer extends GlView.Renderer {
+     @Nullable
+     private Surface mOverlaySurface;
+ 
++    /** Disco FPV: video zoom inside the lenses; GL thread. */
++    private float mZoom = 1;
++
++    private volatile long mGlFrames;
++    private volatile long mGlNanos;
++    private volatile long mOverlayDraws;
++    private volatile long mOverlayNanos;
++
+     /**
+      * Constructor.
+      *
+      * @param view GL view to render to
+      */
+     Renderer(@NonNull GlView view) {
+-        super(GLSurfaceView.RENDERMODE_CONTINUOUSLY, GLES_V3);
++        super(GLSurfaceView.RENDERMODE_WHEN_DIRTY, GLES_V3);
+         mContext = view.getContext();
+         mCompositor = new Compositor();
+         mGeometryComputer = new Geometry.Computer(mContext.getResources().getDisplayMetrics(),
+@@ -168,7 +176,7 @@ abstract class Renderer extends GlView.Renderer {
+     final void setLeftLensOffset(@FloatRange(from = 0, to = 1) float offset) {
+         mGeometryComputer.setLeftLensOffset((float) IPD_RANGE.scaleFrom(offset, DoubleRangeCore.RATIO));
+         mComputeGeometry = true;
+-        runOnGlThread(this::computeGeometry);
++        runThenRender(this::computeGeometry);
+     }
+ 
+     /**
+@@ -182,7 +190,7 @@ abstract class Renderer extends GlView.Renderer {
+     final void setRightLensOffset(@FloatRange(from = 0, to = 1) float offset) {
+         mGeometryComputer.setRightLensOffset((float) IPD_RANGE.scaleFrom(offset, DoubleRangeCore.RATIO));
+         mComputeGeometry = true;
+-        runOnGlThread(this::computeGeometry);
++        runThenRender(this::computeGeometry);
+     }
+ 
+     /**
+@@ -196,7 +204,7 @@ abstract class Renderer extends GlView.Renderer {
+     final void setLensesVerticalOffset(float offset) {
+         mGeometryComputer.setVerticalLensesOffset(offset);
+         mComputeGeometry = true;
+-        runOnGlThread(this::computeGeometry);
++        runThenRender(this::computeGeometry);
+     }
+ 
+     /**
+@@ -205,7 +213,7 @@ abstract class Renderer extends GlView.Renderer {
+      * @param enable {@code true} to enable zebras rendering, {@code false} to disable it
+      */
+     final void enableStreamZebras(boolean enable) {
+-        runOnGlThread(() -> mStreamConfig.enableZebras(enable));
++        runThenRender(() -> mStreamConfig.enableZebras(enable));
+     }
+ 
+     /**
+@@ -214,7 +222,7 @@ abstract class Renderer extends GlView.Renderer {
+      * @param threshold desired zebra threshold
+      */
+     final void setStreamZebraThreshold(@FloatRange(from = 0, to = 1) double threshold) {
+-        runOnGlThread(() -> mStreamConfig.setZebraThreshold(threshold));
++        runThenRender(() -> mStreamConfig.setZebraThreshold(threshold));
+     }
+ 
+     /**
+@@ -223,7 +231,7 @@ abstract class Renderer extends GlView.Renderer {
+      * @param enable {@code true} to enable histogram computation, {@code false} to disable it
+      */
+     final void enableStreamHistogram(boolean enable) {
+-        runOnGlThread(() -> mStreamConfig.enableHistogram(enable));
++        runThenRender(() -> mStreamConfig.enableHistogram(enable));
+     }
+ 
+     /**
+@@ -232,7 +240,7 @@ abstract class Renderer extends GlView.Renderer {
+      * @param overlayer overlayer to configure, {@code null} to disable rendering overlay
+      */
+     final void setStreamOverlayer(@Nullable Overlayer overlayer) {
+-        runOnGlThread(() -> mStreamConfig.setOverlayer(overlayer));
++        runThenRender(() -> mStreamConfig.setOverlayer(overlayer));
+     }
+ 
+     /**
+@@ -241,7 +249,7 @@ abstract class Renderer extends GlView.Renderer {
+      * @param renderer stream GL renderer, {@code null} to disable drone video stream layer
+      */
+     final void setStreamRenderer(@Nullable GlRenderSink.Renderer renderer) {
+-        runOnGlThread(() -> {
++        runThenRender(() -> {
+             if (mStreamLayer != null) {
+                 mStreamLayer.dispose();
+                 mStreamLayer = null;
+@@ -259,7 +267,7 @@ abstract class Renderer extends GlView.Renderer {
+      * @param enable {@code true} to enable device camera see-through, {@code false} to disable it
+      */
+     final void enableCamera(boolean enable) {
+-        runOnGlThread(() -> {
++        runThenRender(() -> {
+             if ((mCameraLayer != null) == enable) {
+                 return;
+             }
+@@ -295,10 +303,21 @@ abstract class Renderer extends GlView.Renderer {
+         if (mOverlaySurface == null) {
+             return;
+         }
++        long start = System.nanoTime();
++        try {
++            drawOverlay(canvasClient);
++        } finally {
++            mOverlayDraws++;
++            mOverlayNanos += System.nanoTime() - start;
++        }
++    }
++
++    /** Disco FPV: draws the overlay; {@link #withOverlayCanvas} times it. */
++    private void drawOverlay(@NonNull Consumer<Canvas> canvasClient) {
+ 
+         Canvas canvas;
+         try {
+-            canvas = mOverlaySurface.lockCanvas(null);
++            canvas = mOverlaySurface.lockHardwareCanvas();
+         } catch (RuntimeException e) {
+             // race: surface texture release on GL thread. Release and drop surface
+             mOverlaySurface.release();
+@@ -339,6 +358,7 @@ abstract class Renderer extends GlView.Renderer {
+ 
+     @Override
+     public final void onSurfaceCreated(GL10 gl, EGLConfig config) {
++        raiseThreadPriority();
+         Resources resources = mContext.getResources();
+ 
+         mOverlay = new Overlay(resources) {
+@@ -346,6 +366,9 @@ abstract class Renderer extends GlView.Renderer {
+             @Override
+             void onSurfaceTexture(@Nullable SurfaceTexture overlayTexture, @IntRange(from = 0) int width,
+                                   @IntRange(from = 0) int height) {
++                if (overlayTexture != null) {
++                    overlayTexture.setOnFrameAvailableListener(texture -> requestRender());
++                }
+                 runOnMainThread(() -> {
+                     if (overlayTexture == null && mOverlaySurface != null) {
+                         mOverlaySurface.release();
+@@ -366,6 +389,7 @@ abstract class Renderer extends GlView.Renderer {
+         mCompositor.onGlContextCreate();
+ 
+         mLensProjection = new LensProjection(resources);
++        mLensProjection.setZoom(mZoom);
+     }
+ 
+     @Override
+@@ -375,8 +399,82 @@ abstract class Renderer extends GlView.Renderer {
+         computeGeometry();
+     }
+ 
++    /**
++     * Disco FPV: runs {@code runnable} on the GL thread, then draws a frame.
++     * The view draws on demand (a new stream frame, a new overlay picture, a
++     * change of settings), not at the display's refresh rate.
++     *
++     * @param runnable the change to make on the GL thread
++     */
++    private void runThenRender(@NonNull Runnable runnable) {
++        runOnGlThread(() -> {
++            runnable.run();
++            requestRender();
++        });
++    }
++
++    /**
++     * Disco FPV: zooms the video inside the lenses; main thread.
++     *
++     * @param zoom the zoom factor, 1 for the lens model's own scale
++     */
++    final void setVideoZoom(float zoom) {
++        runThenRender(() -> {
++            mZoom = zoom;
++            if (mLensProjection != null) {
++                mLensProjection.setZoom(zoom);
++            }
++        });
++    }
++
++    /** Disco FPV: draws a frame on the GL thread soon; any thread. */
++    final void requestFrame() {
++        requestRender();
++    }
++
++    /**
++     * Disco FPV: render counters since the renderer started, for diagnosis:
++     * GL frames drawn and the time spent in them on the GL thread, overlay
++     * draws and the time spent in them on the main thread.
++     *
++     * @param out receives the GL frames, GL nanoseconds, overlay draws and overlay nanoseconds
++     */
++    final void getRenderStats(@NonNull long[] out) {
++        out[0] = mGlFrames;
++        out[1] = mGlNanos;
++        out[2] = mOverlayDraws;
++        out[3] = mOverlayNanos;
++    }
++
+     @Override
+     public final void onDrawFrame(GL10 gl) {
++        long start = System.nanoTime();
++        drawFrame();
++        mGlFrames++;
++        mGlNanos += System.nanoTime() - start;
++        if (mCameraLayer != null) {
++            requestRender();
++        }
++    }
++
++    /**
++     * Disco FPV: runs the GL thread at a high priority, so a video frame is
++     * drawn as soon as it is ready: the audio priority if the system allows
++     * it to the app, else the urgent display one.
++     */
++    private static void raiseThreadPriority() {
++        try {
++            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
++        } catch (RuntimeException e) {
++            try {
++                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);
++            } catch (RuntimeException ignored) {
++            }
++        }
++    }
++
++    /** Draws one frame: the layers, the lens projection, then both eyes. */
++    private void drawFrame() {
+         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+ 
+         // prepare screen
+diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSink.java b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSink.java
+index b16a7c2..61b5ada 100644
+--- a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSink.java
++++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSink.java
+@@ -211,6 +211,17 @@ public interface GlRenderSink extends Stream.Sink {
+          */
+         boolean renderFrame();
+ 
++        /**
++         * Disco FPV: sets code to run as soon as a frame is ready, on the
++         * stream's own thread, before {@link Callback#onFrameReady} reaches
++         * the main thread. It must be quick and thread safe, such as asking
++         * a GL view for a draw. Kept across {@link #start}. Any thread.
++         *
++         * @param hook the code to run, null for none
++         */
++        default void setFrameReadyHook(@Nullable Runnable hook) {
++        }
++
+         /**
+          * Disco FPV: number of distinct frames rendered so far; still while the
+          * same frame is rendered again (a frozen stream). Any thread.
+diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSinkCore.java b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSinkCore.java
+index 2372582..14e68ad 100644
+--- a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSinkCore.java
++++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSinkCore.java
+@@ -123,6 +123,7 @@ final class GlRenderSinkCore extends StreamCore.Sink implements GlRenderSink {
+             }
+ 
+             SdkCoreRenderer renderer = new SdkCoreRenderer();
++            renderer.setFrameReadyHook(mFrameReadyHook);
+             TextureLoader.TextureSpec textureSpec = textureLoader == null ? null : textureLoader.getTextureSpec();
+             if (textureSpec == null
+                 || renderer.setTextureLoaderCallback(textureSpec.getWidth(), textureSpec.getAspectRatioNumerator(),
+@@ -176,6 +177,19 @@ final class GlRenderSinkCore extends StreamCore.Sink implements GlRenderSink {
+                     overlayer == null ? null : newOverlayerCallback(overlayer));
+         }
+ 
++        /** Disco FPV: see {@link #setFrameReadyHook}. */
++        @Nullable
++        private volatile Runnable mFrameReadyHook;
++
++        @Override
++        public void setFrameReadyHook(@Nullable Runnable hook) {
++            mFrameReadyHook = hook;
++            SdkCoreRenderer renderer = mSdkCoreRenderer;
++            if (renderer != null) {
++                renderer.setFrameReadyHook(hook);
++            }
++        }
++
+         @Override
+         public int frameCount() {
+             SdkCoreRenderer renderer = mSdkCoreRenderer;
+diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/view/GlView.java b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/view/GlView.java
+index 93542d5..e154519 100644
+--- a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/view/GlView.java
++++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/view/GlView.java
+@@ -116,6 +116,14 @@ public final class GlView extends GLSurfaceView {
+          * Notifies that the rendering surface is about to be destroyed.
+          */
+         protected abstract void onSurfaceDestroyed();
++
++        /** Disco FPV: asks for a frame to be drawn, in render-when-dirty mode; any thread. */
++        protected final void requestRender() {
++            GlView view = mView;
++            if (view != null) {
++                view.requestRender();
++            }
++        }
+     }
+ 
+     /**
+diff --git a/sdkcore/src/main/java/com/parrot/drone/sdkcore/stream/SdkCoreRenderer.java b/sdkcore/src/main/java/com/parrot/drone/sdkcore/stream/SdkCoreRenderer.java
+index c258471..6031228 100644
+--- a/sdkcore/src/main/java/com/parrot/drone/sdkcore/stream/SdkCoreRenderer.java
++++ b/sdkcore/src/main/java/com/parrot/drone/sdkcore/stream/SdkCoreRenderer.java
+@@ -137,6 +137,21 @@ public class SdkCoreRenderer {
+     @Nullable
+     private volatile PompLoop mPomp;
+ 
++    /** Disco FPV: run on the POMP thread as soon as a frame is ready; null if none. */
++    @Nullable
++    private volatile Runnable mFrameReadyHook;
++
++    /**
++     * Disco FPV: sets code to run as soon as a frame is ready, on the POMP
++     * thread, before the main thread is told. It lets a view ask for a draw
++     * without waiting for the main thread. It must be quick and thread safe.
++     *
++     * @param hook the code to run, null for none
++     */
++    public void setFrameReadyHook(@Nullable Runnable hook) {
++        mFrameReadyHook = hook;
++    }
++
+     /**
+      * Rendering listener. {@code null} unless rendering is started.
+      * Modified on rendering thread. Volatile access on main thread.
+@@ -515,6 +530,10 @@ public class SdkCoreRenderer {
+      */
+     @SuppressWarnings("unused") /* native callback */
+     private void onFrameReady() {
++        Runnable hook = mFrameReadyHook;
++        if (hook != null) {
++            hook.run();
++        }
+         PompLoop pomp = mPomp;
+         if (pomp != null) {
+             pomp.onMain(mFrameNotification);
