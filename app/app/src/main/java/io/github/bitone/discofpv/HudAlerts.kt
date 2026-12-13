@@ -28,6 +28,8 @@ object HudAlerts {
         val radioConnected: Boolean = false,
         /** The battery left is close to what the way home needs (FlightEstimator). */
         val goHome: Boolean = false,
+        /** Return home in progress: GroundSdk's ReturnHomePilotingItf.Reason name, null when not active. */
+        val returnHome: String? = null,
     )
 
     /** Signal below which the link is shown as weak, dBm. */
@@ -63,6 +65,7 @@ object HudAlerts {
         // applies, the pilot must know at once; on and there: a reminder
         // that the radio's take-control switch decides who flies
         if (i.radioEnabled && !i.radioConnected) out.add(0, "RADIO LOST")
+        i.returnHome?.let { out.add(0, returnHomeText(it)) }
         if (i.goHome) out += "BATTERY: GO HOME"
         if (i.gpsLost) out += "GPS LOST"
         if (i.rssi != null && i.rssi < WEAK_RSSI) out += "WEAK LINK"
@@ -70,6 +73,14 @@ object HudAlerts {
         if (i.pitotCalibrated == false) out += "PITOT"
         if (i.radioEnabled && i.radioConnected) out += "RADIO ON"
         return out
+    }
+
+    /** "RETURN HOME: LINK LOST": why the Disco is flying home. */
+    fun returnHomeText(reason: String): String = when (reason) {
+        "USER_REQUESTED" -> "RETURN HOME"
+        "CONNECTION_LOST" -> "RETURN HOME: LINK LOST"
+        "POWER_LOW" -> "RETURN HOME: LOW BATTERY"
+        else -> "RETURN HOME"
     }
 
     /** "LAST FIX 45.18850 5.72450, 12 s ago". */

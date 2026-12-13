@@ -64,4 +64,13 @@ class HudAlertsTest {
         assertEquals(listOf("RADIO LOST", "GPS LOST"), HudAlerts.of(lost))
         assertEquals(emptyList<String>(), HudAlerts.of(HudAlerts.Inputs(connected = true)))
     }
+
+    @Test
+    fun returnHomeComesFirstWithItsReason() {
+        val i = HudAlerts.Inputs(connected = true, gpsLost = true, returnHome = "CONNECTION_LOST",
+            criticalAlarms = setOf("POWER"))
+        assertEquals(listOf("RETURN HOME: LINK LOST", "BATTERY", "GPS LOST"), HudAlerts.of(i))
+        assertEquals(listOf("RETURN HOME"), HudAlerts.of(HudAlerts.Inputs(connected = true, returnHome = "USER_REQUESTED")))
+        assertEquals(listOf("RETURN HOME: LOW BATTERY"), HudAlerts.of(HudAlerts.Inputs(connected = true, returnHome = "POWER_LOW")))
+    }
 }

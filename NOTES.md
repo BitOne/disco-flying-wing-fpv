@@ -3576,6 +3576,27 @@ Not known yet:
 For the rig, the answer is to use a USB adapter as the access point for the
 real controller. The RTL8192EU one works.
 
+### The full simulator with the real controller (2026-12-13)
+
+`make real-sc2 DISCO=real WIFI_IFACE=<USB adapter>` then `make sim
+SIM_ENGINE=gazebo`: the controller joined the USB adapter's access point,
+the Gazebo camera video reached the app, the plane took off by itself
+(`--auto-takeoff`) and the telemetry showed on the HUD.
+
+The real controller's mapping is not the one the fake assumed. The HUD
+showed "B: RECORD VIDEO, NOT TAKEN" and "A: TAKE PICTURE, NOT TAKEN": on
+the real controller A takes a picture and B records. The fake puts these
+on the rear buttons and leaves A and B to the app. So with the real
+controller the app's default map button (B) and recentre button (A) do
+nothing. What the real rear buttons do is not known yet.
+
+App changes:
+- Return home in progress is a HUD warning, first in the list: "RETURN
+  HOME", or with its reason "RETURN HOME: LINK LOST", "RETURN HOME: LOW
+  BATTERY" (ReturnHomePilotingItf active, its reason).
+- The warning for refused buttons shows for 10 seconds when the screen
+  opens or the list changes, no longer all the time.
+
 ### Frame differences still open
 
 Our copied beacon against the real one (section 48): HT capabilities

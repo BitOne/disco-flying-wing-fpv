@@ -126,6 +126,8 @@ class HudBinder(
         drone.getPilotingItf(ReturnHomePilotingItf::class.java) { r ->
             val home = r?.homeLocation
             update { it.copy(home = home?.let { h -> GeoPoint(h.latitude, h.longitude) }) }
+            val active = r?.state == com.parrot.drone.groundsdk.device.pilotingitf.Activable.State.ACTIVE
+            updateAlerts { it.copy(returnHome = if (active) r?.reason?.name ?: "NONE" else null) }
         }
         drone.getPeripheral(RcReceiver::class.java) { r ->
             updateAlerts { it.copy(radioEnabled = r?.isEnabled == true, radioConnected = r?.isConnected == true) }

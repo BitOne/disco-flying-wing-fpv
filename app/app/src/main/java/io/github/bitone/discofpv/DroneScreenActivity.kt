@@ -120,8 +120,22 @@ abstract class DroneScreenActivity : Activity() {
             },
             recenterButton = settings.recenterButton,
             onRecenter = { recenterView() },
-            onRefused = { h.setAlert("buttons", it.joinToString("\n").ifEmpty { null }) },
+            onRefused = { showRefused(root, h, it.joinToString("\n").ifEmpty { null }) },
         )
+    }
+
+    private var refusedShown: String? = null
+
+    /**
+     * The buttons the app could not take, for [REFUSED_MS] when the screen
+     * opens or the list changes: the mapping is sent again on every
+     * controller update, and a lasting warning would hide the others.
+     */
+    private fun showRefused(root: View, h: Hud, text: String?) {
+        if (text == refusedShown) return
+        refusedShown = text
+        h.setAlert("buttons", text)
+        if (text != null) root.postDelayed({ if (refusedShown == text) h.setAlert("buttons", null) }, REFUSED_MS)
     }
 
     /** The recentre button: the camera back along the nose (see HeadsetActivity). */
@@ -242,6 +256,7 @@ abstract class DroneScreenActivity : Activity() {
         private const val RESTART_GAP_MS = 500L
         private const val RESTARTS_BEFORE_RECREATE = 3
         private const val RECREATE_EVERY_MS = 30_000L
+        private const val REFUSED_MS = 10_000L
 
         /** When a screen was last recreated for its video (across the recreation). */
         private var lastRecreate = -RECREATE_EVERY_MS
