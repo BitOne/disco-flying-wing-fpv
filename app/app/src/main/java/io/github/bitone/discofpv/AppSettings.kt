@@ -21,7 +21,7 @@ import android.content.Context
  *   to a file ([CommandLog]), for diagnosis.
  */
 data class AppSettings(
-    val mapButton: MapButton = MapButton.B,
+    val mapButton: MapButton = MapButton.REAR_RIGHT,
     val mapHold: Boolean = false,
     val rememberLastFix: Boolean = true,
     val headsetHudPercent: Int = DEFAULT_HUD_PERCENT,
@@ -29,7 +29,7 @@ data class AppSettings(
     val customTileUrl: String = "",
     val offlineMapUri: String = "",
     val headTracking: Boolean = true,
-    val recenterButton: MapButton = MapButton.A,
+    val recenterButton: MapButton = MapButton.REAR_LEFT,
     val logCommands: Boolean = false,
 ) {
     /** Map backgrounds. */
@@ -77,7 +77,7 @@ data class AppSettings(
         fun load(context: Context): AppSettings {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             return AppSettings(
-                mapButton = MapButton.entries.firstOrNull { it.name == p.getString("map_button", null) } ?: MapButton.B,
+                mapButton = MapButton.entries.firstOrNull { it.name == p.getString("map_button", null) } ?: MapButton.REAR_RIGHT,
                 mapHold = p.getBoolean("map_hold", false),
                 rememberLastFix = p.getBoolean("remember_last_fix", true),
                 headsetHudPercent = p.getInt("headset_hud_percent", DEFAULT_HUD_PERCENT)
@@ -87,7 +87,7 @@ data class AppSettings(
                 offlineMapUri = p.getString("offline_map_uri", "") ?: "",
                 headTracking = p.getBoolean("head_tracking", true),
                 recenterButton = MapButton.entries.firstOrNull { it.name == p.getString("recenter_button", null) }
-                    ?: MapButton.A,
+                    ?: MapButton.REAR_LEFT,
                 logCommands = p.getBoolean("log_commands", false),
             )
         }

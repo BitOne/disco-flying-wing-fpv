@@ -31,10 +31,10 @@ steps:
   - back
   - tap_text: Flight view
   - expect_texts: [CIRCLING]
-  - send: [button b]
+  - send: [button rear_right]
   - expect_texts: ["HUD MAP"]
   - wait: 3000
   - screenshot: map-offline
-  - send: [button b]
+  - send: [button rear_right]
   - back
   - shell: run-as io.github.bitone.discofpv rm -rf shared_prefs/settings.xml shared_prefs/last_fix.xml

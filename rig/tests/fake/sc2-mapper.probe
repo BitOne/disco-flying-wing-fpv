@@ -15,22 +15,22 @@ expect Skyctrl.CommonState.AllStatesChanged
 
 # FreeFlight's control mapping screen: map, expo, invert, reset
 mark
-send Mapper.Map_button_action 2318 TAKE_PICTURE 16
-expect Action=TAKE_PICTURE | Buttons=16
+send Mapper.Map_button_action 2318 TAKE_PICTURE 32
+expect Action=TAKE_PICTURE | Buttons=32
 send Mapper.Set_expo 2318 4 EXPO_4
 expect Mapper.Expo_map_item
 expect Axis=4 | Expo=EXPO_4
 send Mapper.Set_inverted 2318 3 1
 expect Axis=3 | Inverted=1
-# button A now takes a picture
+# the rear left button now takes a picture
 send Common.Common.AllStates
 expect AllStatesChanged
 mark
-ctrl button a
+ctrl button rear_left
 expect PictureEventChanged | Event=TAKEN 2000
 mark
 send Mapper.Reset_mapping 2318
-expect Action=TAKE_PICTURE | Buttons=32
+expect Action=TAKE_PICTURE | Buttons=16
 ctrl_expect a3:17 sc2
 
 # the left slider tilts the camera (mapped CAMERA_TILT)

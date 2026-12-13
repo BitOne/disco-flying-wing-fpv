@@ -23,11 +23,11 @@ steps:
   - expect_texts: ["No photo or video on the Disco.", "Disco storage: "]
     timeout: 15000
   # a short video, then a photo, with the controller's buttons
-  - send: [button rear_right]
+  - send: [button b]
   - wait: 1500
-  - send: [button rear_right]
+  - send: [button b]
   - wait: 1000
-  - send: [button rear_left]
+  - send: [button a]
   - expect_texts: ["Video, ", "Photo, "]
     timeout: 20000
   - screenshot: media
@@ -51,11 +51,11 @@ steps:
   - tap_text: Flight view
   - expect_texts: ["SD 29."]
     timeout: 15000
-  - send: [button rear_right]
+  - send: [button b]
   - expect_texts: ["REC <1 min"]
     timeout: 10000
   - screenshot: hud-recording
-  - send: [button rear_right]
+  - send: [button b]
   - expect_texts: ["SD 29."]
     timeout: 10000
   - send: [media_clear]

@@ -4,7 +4,7 @@ description: >
   phone's orientation (game rotation vector) points the Disco's digital
   camera; here the emulator's virtual accelerometer tilts the phone 30
   degrees down, the fake Disco's camera follows (about -25: the fusion
-  converges), the recentre button (A) makes that pose the centred view and
+  converges), the recentre button (rear left) makes that pose the centred view and
   centres the camera, and looking back up tilts it up. The emulator ignores
   gyroscope overrides in its fusion, so turning (pan) is covered by the
   unit tests and the fake's protocol tests. The centre indicator is drawn
@@ -31,7 +31,7 @@ steps:
   - wait: 1000
   - screenshot: looking-down
   # the recentre button: this pose is the centred view now
-  - send: [button a]
+  - send: [button rear_left]
   - expect_fake: "tilt=0 pan=0"
     query: disco
   - screenshot: recentred
@@ -39,5 +39,5 @@ steps:
   - emu: sensor set acceleration 0:9.81:0
   - expect_fake: "tilt=2"
     query: disco
-  - send: [button a]
+  - send: [button rear_left]
   - emu: sensor set acceleration 0:9.776:0.812

@@ -3590,6 +3590,12 @@ on the rear buttons and leaves A and B to the app. So with the real
 controller the app's default map button (B) and recentre button (A) do
 nothing. What the real rear buttons do is not known yet.
 
+Fixed: the app's defaults are now the rear right button for the map and
+the rear left button for the recentre. The fake controller's default
+mapping now matches the real one: A takes a picture, B records, the rear
+buttons are free (APP_1, APP_2). The scenarios press B to record, A for a
+photo, and the rear buttons for the map and the recentre.
+
 App changes:
 - Return home in progress is a HUD warning, first in the list: "RETURN
   HOME", or with its reason "RETURN HOME: LINK LOST", "RETURN HOME: LOW

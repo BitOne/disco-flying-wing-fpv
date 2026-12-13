@@ -26,7 +26,7 @@ steps:
   - back
   - tap_text: Flight view
   - expect_texts: [CIRCLING]
-  - send: [button b]
+  - send: [button rear_right]
   - expect_texts: ["HUD MAP"]
   - wait: 5000
   - screenshot: satellite-grenoble
@@ -36,7 +36,7 @@ steps:
   - send: [home -33.8568 151.2153 5, gps -33.8560 151.2160 60]
   - wait: 6000
   - screenshot: satellite-sydney
-  - send: [button b]
+  - send: [button rear_right]
   - back
   # the map screen's preview of the same photos, on the Disco's last position
   - tap_text: Settings

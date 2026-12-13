@@ -18,29 +18,29 @@ steps:
     timeout: 20000
   - tap_text: Flight view
   - expect_texts: [CIRCLING]
-  - send: [button b]
+  - send: [button rear_right]
   - expect_texts: ["HUD MAP, HOME 3", "RING 100 m"]
   - expect_image: { region: [0.35, 0.3, 0.65, 0.7], min_contrast: 30 }
   - screenshot: map
-  - send: [button b]
+  - send: [button rear_right]
   - expect_gone: [HUD MAP]
   - expect_texts: [CIRCLING]
   # the fix is lost: the last one, on the HUD and the map
   - send: [fail gps]
   - expect_texts: [GPS LOST, "LAST FIX 45.18"]
-  - send: [button b]
+  - send: [button rear_right]
   - expect_texts: ["HUD MAP", "LAST FIX"]
   - screenshot: map-last-fix
-  - send: [button b]
+  - send: [button rear_right]
   # remembered: shown in the settings, after a restart
   - restart_app
   - expect_texts: ["DISCO-FAKE01 (DISCO): CONNECTED"]
     timeout: 20000
   - tap_text: Settings
-  - expect_texts: ["LAST FIX 45.18", "Map button: B", "Headset HUD size: 60 %"]
+  - expect_texts: ["LAST FIX 45.18", "Map button: rear right", "Headset HUD size: 60 %"]
     scroll: true
-  - tap_text: "Map button: B"
-  - expect_texts: ["Map button: A"]
+  - tap_text: "Map button: rear right"
+  - expect_texts: ["Map button: none"]
   - tap_text: "Map shown: press to show, press to hide"
   - expect_texts: ["Map shown: while held"]
   - tap_text: "Headset HUD size: 60 %"
@@ -50,6 +50,6 @@ steps:
   - expect_texts: [No last GPS position]
   - back
   - tap_text: Flight view
-  - expect_fake: grabbed=0x11 # settings and A
+  - expect_fake: grabbed=0x21 # settings and rear left (recentre)
   - send: [fail gps off]
   - shell: run-as io.github.bitone.discofpv rm -f shared_prefs/settings.xml shared_prefs/last_fix.xml
