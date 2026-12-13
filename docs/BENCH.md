@@ -1,4 +1,4 @@
-# Bench checklist (app 0.4.2)
+# Bench checklist (app 0.4.3)
 
 Everything here has only been tested against the fake SkyController 2
 and Disco, built from firmware 1.7.1 (Disco) and 1.0.9 (controller).
@@ -19,7 +19,7 @@ the media that FreeFlight had.
 ## 0. Before
 
 - [ ] **Remove the propeller.** It stays off for all of part A.
-- [ ] Install `out/disco-fpv-0.4.2.apk`. It is signed with the same key
+- [ ] Install `out/disco-fpv-0.4.3.apk`. It is signed with the same key
   as the earlier versions, so it updates in place and keeps the settings
   and plans.
 - [ ] Open Disco settings in the app and write down the geofence, the
@@ -41,7 +41,7 @@ the media that FreeFlight had.
 - [ ] The firmware versions on screen are the Disco's 1.7.1 and the
   controller's.
 - [ ] Telemetry: battery, GPS and alarms make sense.
-- [ ] Calibration (Disco settings, Calibration): the airspeed sensor
+- [ ] Calibration (Disco settings, Calibrate the sensors): the airspeed sensor
   (hold the Disco vertical, nose up, 5 s), the Disco's compass (three
   axes), the level on a flat surface, the controller's compass. Note what
   each step reports, and whether the PITOT warning goes away.

@@ -3635,7 +3635,7 @@ log was recorded over wireless debugging, kept outside the repository.
   steps that compare with FreeFlight cannot be done.
 
 Changes from this bench (app 0.4.2):
-- A calibration screen (Disco settings, Calibration), since FreeFlight
+- A calibration screen (Disco settings, Calibrate the sensors), since FreeFlight
   did these: the airspeed sensor (pitot, hold the Disco vertical 5 s),
   the Disco's compass (three axes, `MagnetometerWith3StepCalibration`),
   the level (flat trim, `ManualFlightPilotingItf.flatTrim`) and the
