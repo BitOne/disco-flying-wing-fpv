@@ -3313,6 +3313,51 @@ to the controller's buttons. Its own commands for a Disco are
 - If the decoder still holds frames: rewrite the SPS VUI
   (`num_reorder_frames=0`, `max_dec_frame_buffering=1`).
 
+## 48. The real Disco's beacon (2026-12-13)
+
+### How to capture
+
+The PC's card (Intel BE201, iwlwifi) hears nothing when it is alone in
+monitor mode, even on the right channel: two captures that way held only
+the PC's own frames. A monitor interface works next to an active
+interface on the same channel. So the PC joins the Disco's open Wi-Fi as
+a plain client, like a phone, and `tcpdump` runs on a monitor interface
+added beside it (`iw phy phy0 interface add discomon type monitor`).
+The card then hears the Disco's beacons and broadcast frames, but only
+1 beacon in 20 (the firmware filters the beacons of the network it is
+in) and no unicast frames between the Disco and the controller.
+
+### The beacon
+
+DISCO-007377, BSSID a0:14:3d:c6:9a:ef, channel 6, every 100 ms:
+
+| | real Disco | our access point |
+|---|---|---|
+| capability | 0x0501: ESS, short slot, spectrum management (802.11h) | 0x0401: no spectrum management |
+| rates | 6 Mbps only, basic | 1, 2, 5.5, 11 basic, then 6 to 54 |
+| country | FR, channels 1 to 13, 20 dBm | none by default |
+| 802.11h | power constraint 0, TPC report (17 dBm) | none |
+| ERP | 42 and 47 | 42 |
+| HT | capabilities 0x198d, operation on 6 | 20 MHz |
+| vendor | Parrot (90:03:b7, 09 0e, serial), Broadcom (00:10:18), WMM | Parrot, WMM |
+
+The serial in the Parrot element is PI040381AA6G007377.
+
+The controller's join check for 802.11h (`wlc_join_attempt`, 0x6fa94)
+drops a network without the spectrum management bit only when its
+802.11h mode is strict (`wlc_11h_get_spect` returns 2) and the channel's
+locale flags have bit 2. Both are set at run time, so this can't be
+settled by reading the code. The difference is the first one that the
+earlier tests did not cover.
+
+### Next
+
+`AP_LIKE_DISCO=1` in the env file (for example `out/real-disco.env`
+with `DISCO=real`, or the fake Disco's) makes our access point copy the
+beacon: spectrum management with a power constraint, country FR, 6 Mbps
+as the only legacy rate, and the Broadcom element. Test it with
+`make real-sc2`, the real Disco off.
+
 ## Sources
 
 - Disco firmware 1.7.1: https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf

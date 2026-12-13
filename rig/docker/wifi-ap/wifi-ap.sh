@@ -93,6 +93,8 @@ channel_of() {
 	fi
 }
 
+BROADCOM_ELEMENT=dd090010180202004c0000
+
 # Prints the vendor element of the Disco's beacon for a serial number.
 beacon_element() {
 	local data
@@ -125,6 +127,10 @@ cleanup() {
 # log. For tests, the env file can set DISCO_COUNTRY (a country element),
 # AP_HT=0 (no 802.11n and WMM), AP_BEACON_INT (ms), AP_PROBE_RESP=0
 # (beacons only) and AP_RATES=ofdm (6 Mbps and up, 6 Mbps basic).
+# AP_LIKE_DISCO=1 copies the real Disco's beacon (NOTES.md section 48):
+# 802.11h spectrum management with a power constraint, country FR unless
+# DISCO_COUNTRY says otherwise, 6 Mbps as the only legacy rate, and
+# Broadcom's vendor element.
 ap() {
 	local iface freq channel hw_mode
 	: "${DISCO_SSID:?DISCO_SSID missing (make disco-scan)}"
@@ -154,15 +160,23 @@ ap() {
 		echo "auth_algs=1"
 		echo "beacon_int=${AP_BEACON_INT:-100}"
 		echo "send_probe_response=${AP_PROBE_RESP:-1}"
-		if [ "${AP_RATES:-}" = ofdm ]; then
+		if [ "${AP_LIKE_DISCO:-}" = 1 ]; then
+			echo "supported_rates=60"
+			echo "basic_rates=60"
+			echo "country_code=${DISCO_COUNTRY:-FR}"
+			echo "ieee80211d=1"
+			echo "ieee80211h=1"
+			echo "spectrum_mgmt_required=1"
+			echo "local_pwr_constraint=0"
+		elif [ "${AP_RATES:-}" = ofdm ]; then
 			echo "supported_rates=60 90 120 180 240 360 480 540"
 			echo "basic_rates=60"
 		fi
-		if [ -n "${DISCO_COUNTRY:-}" ]; then
+		if [ -n "${DISCO_COUNTRY:-}" ] && [ "${AP_LIKE_DISCO:-}" != 1 ]; then
 			echo "country_code=$DISCO_COUNTRY"
 			echo "ieee80211d=1"
 		fi
-		echo "vendor_elements=$(beacon_element "$DISCO_SERIAL")"
+		echo "vendor_elements=$(beacon_element "$DISCO_SERIAL")${AP_LIKE_DISCO:+$BROADCOM_ELEMENT}"
 		if [ -n "${DISCO_KEY:-}" ]; then
 			echo "wpa=2"
 			echo "wpa_key_mgmt=WPA-PSK"
