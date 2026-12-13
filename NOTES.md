@@ -3372,6 +3372,22 @@ FR, TPC report, power constraint, Parrot and Broadcom elements.
 `out/real-disco.env` holds the real Disco's SSID, serial and BSSID from
 its beacon, plus `AP_LIKE_DISCO=1`.
 
+### Result: no change
+
+Test on 2026-12-13 with `make real-sc2 DISCO=real` and
+`AP_LIKE_DISCO=1`: the PC as DISCO-007377, its BSSID and serial, on
+channel 10, with the copied beacon. The controller (a0:14:3d:c6:a7:15)
+behaved as before. It sent full scans (18 probes in a burst), then one
+probe every 1.5 seconds, each answered by our probe response, and never
+an authentication frame. 119 probes in 3 minutes. So 802.11h, the rate
+set and the Broadcom element are not what makes it drop our network.
+
+Same test with the card doing nothing else (`/var/tmp/standalone-ap.sh`
+outside the repo: home Wi-Fi unmanaged, `CHANNEL=6`, like the real
+Disco): same result, 768 probes from the controller in 4 minutes, all
+answered, no authentication. So sharing the radio with the home
+connection, and the channel, are not the cause either.
+
 ## Sources
 
 - Disco firmware 1.7.1: https://firmware.parrot.com/Drones/090e/1.7.1/ALL/disco_update.plf
