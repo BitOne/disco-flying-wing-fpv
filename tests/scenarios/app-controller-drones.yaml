@@ -16,6 +16,8 @@ steps:
   - expect_texts: ["DISCO-FAKE01 (DISCO): CONNECTED"]
     timeout: 20000
   - tap_text: Settings
+  - expect_texts: ["Firmware: ", "Battery: 100 %"]
+    scroll: true
   - tap_text: Visible Discos
   - expect_texts:
       - "3 Disco(s) in range"

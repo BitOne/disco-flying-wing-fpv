@@ -3,6 +3,9 @@
  */
 package io.github.bitone.discofpv
 
+import com.parrot.drone.groundsdk.device.DeviceState
+import com.parrot.drone.groundsdk.device.instrument.BatteryInfo
+import com.parrot.drone.groundsdk.device.peripheral.SystemInfo
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -17,6 +20,13 @@ import android.widget.TextView
 class SettingsActivity : Activity() {
 
     private var settings = AppSettings()
+    private lateinit var groundSdk: com.parrot.drone.groundsdk.GroundSdk
+    private val rcRefs = mutableListOf<com.parrot.drone.groundsdk.Ref<*>>()
+    private var rcUid: String? = null
+    private var rcFirmware: String? = null
+    private var rcHardware: String? = null
+    private var rcBattery: Int? = null
+    private var rcCharging: Boolean? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +70,11 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.setting_controller_drones).setOnClickListener {
             startActivity(Intent(this, ControllerDronesActivity::class.java))
         }
+        groundSdk = com.parrot.drone.groundsdk.ManagedGroundSdk.obtainSession(this)
+        groundSdk.getRemoteControlList({ it.state.connectionState == DeviceState.ConnectionState.CONNECTED }) { list ->
+            followController(list?.firstOrNull()?.uid)
+        }
+        showController()
         findViewById<Button>(R.id.setting_forget_wifi).setOnClickListener {
             TrustedDrones(this).clear()
             showTrusted()
@@ -77,6 +92,54 @@ class SettingsActivity : Activity() {
         }.getOrDefault(false)
         android.widget.Toast.makeText(this, if (ok) R.string.log_saved else R.string.log_save_failed,
             android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    /** Watches the connected controller's firmware and battery, or clears them when none is connected. */
+    private fun followController(uid: String?) {
+        if (uid == rcUid) return
+        rcRefs.forEach { it.close() }
+        rcRefs.clear()
+        rcUid = uid
+        rcFirmware = null
+        rcHardware = null
+        rcBattery = null
+        rcCharging = null
+        val rc = uid?.let { groundSdk.getRemoteControl(it) }
+        if (rc != null) {
+            rcRefs += rc.getPeripheral(SystemInfo::class.java) {
+                rcFirmware = it?.firmwareVersion?.takeIf { v -> v.isNotEmpty() }
+                rcHardware = it?.hardwareVersion?.takeIf { v -> v.isNotEmpty() }
+                showController()
+            }
+            rcRefs += rc.getInstrument(BatteryInfo::class.java) {
+                rcBattery = it?.batteryLevel
+                rcCharging = it?.isCharging
+                showController()
+            }
+        }
+        showController()
+    }
+
+    /** The connected controller's firmware, hardware and battery, as the controller reports them. */
+    private fun showController() {
+        val unknown = getString(R.string.controller_info_unknown)
+        findViewById<TextView>(R.id.setting_controller_info).text = if (rcUid == null) {
+            getString(R.string.controller_info_none)
+        } else {
+            getString(R.string.controller_info, rcFirmware ?: unknown, rcHardware ?: unknown,
+                rcBattery?.let { "$it %" } ?: unknown,
+                when (rcCharging) {
+                    true -> getString(R.string.controller_info_charging)
+                    false -> getString(R.string.controller_info_discharging)
+                    null -> unknown
+                })
+        }
+    }
+
+    override fun onDestroy() {
+        rcRefs.forEach { it.close() }
+        rcRefs.clear()
+        super.onDestroy()
     }
 
     /** How many Discos connect by themselves over Wi-Fi ([ConnectionGuard]). */

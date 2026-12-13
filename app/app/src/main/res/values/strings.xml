@@ -18,6 +18,11 @@
     <string name="log_saved">Log saved</string>
     <string name="log_save_failed">The log could not be saved</string>
     <string name="controller_drones_title">Visible Discos</string>
+    <string name="controller_info_none">No controller connected.</string>
+    <string name="controller_info_charging">charging</string>
+    <string name="controller_info_discharging">on battery</string>
+    <string name="controller_info_unknown">unknown</string>
+    <string name="controller_info">Firmware: %1$s\nHardware: %2$s\nBattery: %3$s, %4$s\nThe controller reports its battery in percent only, not in volts.</string>
     <string name="controller_drones_search">Search again</string>
     <string name="controller_drones_note">The controller joins the Disco picked here, and then joins it by itself each time. Your other Discos stay known: pick one here to go back to it.</string>
     <string name="controller_drones_in_range">In range</string>
@@ -204,6 +209,7 @@
     <string name="flights_battery">battery down to %1$d %%</string>
     <string name="flights_export">%1$s</string>
     <string name="flights_delete">Delete</string>
+    <string name="flights_disco_unknown">Disco not recorded</string>
     <string name="flights_delete_confirm">Delete this flight from the phone?</string>
     <string name="flights_exported">%1$s file saved.</string>
     <string name="flights_export_failed">The %1$s file could not be saved.</string>

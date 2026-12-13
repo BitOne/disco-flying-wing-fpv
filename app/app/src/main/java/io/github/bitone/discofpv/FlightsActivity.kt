@@ -76,7 +76,7 @@ class FlightsActivity : Activity() {
         for ((file, stats) in flights) {
             val s = stats!!
             list.addView(TextView(this, null, 0, R.style.Section).apply {
-                text = format.format(Date(s.startMs))
+                text = format.format(Date(s.startMs)) + "  " + (store.disco(file) ?: getString(R.string.flights_disco_unknown))
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(20) })
             list.addView(TextView(this, null, 0, R.style.Card).apply {

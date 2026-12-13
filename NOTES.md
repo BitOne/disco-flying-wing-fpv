@@ -3654,6 +3654,18 @@ Changes from this bench (app 0.4.2):
 - Wish for later: on-screen feedback when the sticks ask for more or less
   speed or a climb or dive.
 
+App 0.4.3, after the bench:
+- Each flight file now starts with the Disco's name (`# disco: DISCO-999`),
+  and the flights list shows it next to the date. Flights recorded before
+  show "Disco not recorded". The three flights on the phone come from
+  before this change, so their Disco is not known.
+- Settings, SkyController 2: the controller's firmware, hardware and
+  battery (percent, and charging or on battery). The controller sends no
+  voltage: in the bench log it sends only
+  `Skyctrl.SkyControllerState.BatteryChanged` (percent) and `BatteryState`
+  (charging or discharging), and GroundSdk's `BatteryInfo` has no voltage
+  either.
+
 The real controller's mapping for the Disco (product 2318), from the
 log:
 

@@ -16,6 +16,10 @@ import java.util.Locale
 /** The recorded flights: one CSV file each, in the app's own storage. */
 class FlightLogStore(val dir: File) {
 
+    companion object {
+        const val DISCO_PREFIX = "# disco: "
+    }
+
     constructor(context: Context) : this(File(context.filesDir, "flights"))
 
     /** Newest first. */
@@ -24,6 +28,12 @@ class FlightLogStore(val dir: File) {
 
     fun read(file: File): List<FlightSample> =
         runCatching { file.readLines().mapNotNull { FlightSample.parse(it) } }.getOrDefault(emptyList())
+
+    /** The name of the Disco that flew it, from the file's first line; null in flights recorded before 0.4.3. */
+    fun disco(file: File): String? = runCatching {
+        file.bufferedReader().use { it.readLine() }?.takeIf { it.startsWith(DISCO_PREFIX) }
+            ?.removePrefix(DISCO_PREFIX)?.trim()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
 
     fun newFile(startMs: Long): File {
         dir.mkdirs()
@@ -123,12 +133,17 @@ class FlightRecorder(context: Context) {
     private val sdk = GroundSdk.newSession(appContext, null)
     private var droneSdk: GroundSdk? = null
     private var droneUid: String? = null
+    private var droneName: String? = null
     private var writer: FileWriter? = null
 
     private val core = RecorderCore(object : RecorderCore.Sink {
         override fun start(timeMs: Long) {
             val file = store.newFile(timeMs)
-            writer = runCatching { FileWriter(file, true).apply { write(FlightSample.CSV_HEADER + "\n"); flush() } }
+            writer = runCatching { FileWriter(file, true).apply {
+                    droneName?.let { write(FlightLogStore.DISCO_PREFIX + it.replace('\n', ' ') + "\n") }
+                    write(FlightSample.CSV_HEADER + "\n")
+                    flush()
+                } }
                 .onFailure { Log.w(TAG, "flight log: ${it.message}") }.getOrNull()
             Log.i(TAG, "flight log: recording ${file.name}")
         }
@@ -170,6 +185,7 @@ class FlightRecorder(context: Context) {
         val session = GroundSdk.newSession(appContext, null).also { it.resume() }
         droneSdk = session
         val drone = session.getDrone(uid) ?: return
+        droneName = drone.name
         HudBinder(session, drone) { core.onModel(it, System.currentTimeMillis()) }.bind()
     }
 

@@ -28,7 +28,7 @@ steps:
     command: run-as io.github.bitone.discofpv ls files/flights
   - wait: 5000
   - tap_text: Flights
-  - expect_texts: ["1 flight, ", "up to 80 m high", "up to 556 m away", "battery down to 70 %"]
+  - expect_texts: ["1 flight, ", "up to 80 m high", "up to 556 m away", "battery down to 70 %", "DISCO-FAKE01"]
   - screenshot: flights
   # GPX through the file picker
   - tap_text: GPX

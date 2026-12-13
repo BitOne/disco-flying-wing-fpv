@@ -62,6 +62,9 @@
         <TextView
             style="@style/Section"
             android:text="@string/section_controller_link" />
+        <TextView
+            android:id="@+id/setting_controller_info"
+            style="@style/SettingNote" />
         <Button
             android:id="@+id/setting_controller_drones"
             style="@style/SettingRow"
