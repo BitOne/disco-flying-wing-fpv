@@ -82,7 +82,7 @@ start() {
 		sleep 0.5
 	done
 	sleep 2
-	if ! docker logs "$name" 2>&1 | grep -q AP-ENABLED; then
+	if ! docker logs "$name" 2>&1 | grep AP-ENABLED >/dev/null; then
 		docker logs "$name" >&2 || true
 		stop "$name" "$state"
 		exit 1

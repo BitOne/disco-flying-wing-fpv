@@ -3206,6 +3206,8 @@ The reject reason is only in the controller's ulog. What its firmware
   only USB gadget module is `g_aea`, an Apple accessory serial link. So a
   PC on the USB port most likely sees no adb. The base rc files
   (`boxinit.dragonbase.rc`) are not in the update, so this is not certain.
+  Corrected in section 49: the update does set `ro.debuggable=1` and
+  `service.adb.tcp.port=9050`.
 - `ulogcatd` keeps a persistent log in `/update/log` (2 x 16 MB). It is
   not under the FTP root.
 - `macgyverd` writes crash and "generic" reports to
@@ -3387,6 +3389,136 @@ outside the repo: home Wi-Fi unmanaged, `CHANNEL=6`, like the real
 Disco): same result, 768 probes from the controller in 4 minutes, all
 answered, no authentication. So sharing the radio with the home
 connection, and the channel, are not the cause either.
+
+## 49. Review: the real controller and the PC's Disco (2026-12-13)
+
+A second pass over sections 43, 46 and 48, the firmware model
+(`/var/tmp/sc2elf/LOGIC.md`) and the saved captures and logs.
+
+### What is now proven
+
+- The controller never sends an authentication frame. This is no longer
+  a guess from "our card saw none". The proof is in the frame sequence
+  numbers. `wlc_d11ac_hdrs` (wl.ko 0x24124) gives a per-station counter
+  only to unicast QoS data frames (0x24548). Every other frame gets
+  `TXC_HWSEQ` (0x24300): one hardware counter. So probe requests and an
+  authentication frame share that counter. In `/var/tmp/sc2-mgmt.pcap`
+  the directed probes are 1.5 s apart and their sequence numbers go up
+  by exactly 1 (1340, 1341, ... 1349). The standalone test shows the same
+  in hostapd's log (`seq_ctrl`). Nothing is sent between two probes, on
+  any channel, at any rate.
+- The controller receives our probe responses. hostapd asks for an ACK on
+  the responses to directed probes, and 95 of 110 got one
+  ("Frame TX status ... stype=5 ack=1" in `out/standalone-ap-hostapd.log`).
+- Ten directed probes, then a full scan: this is mppd's "10 connection
+  failures, then discovery" loop. So each directed probe is one join
+  attempt that fails within the 1.5 s cycle.
+- The driver always puts the broadcast address in a probe's BSSID field
+  (`wlc_scan_sendprobe`, 0xa8428). A directed join still shows a broadcast
+  BSSID on the air.
+
+### What the driver code says, read again
+
+- `wlc_recv_scan_parse` stores the response, then ends the scan when the
+  scan has a unicast BSSID (0x312d4 to 0x31314). That is why there is one
+  probe per attempt and not ten.
+- `wlc_assoc_scan_complete` (0x713e0) moves the results to the join
+  targets, sorts them (`wlc_cook_join_targets` with roam = 0 only sorts),
+  and calls `wlc_join_attempt`.
+- `wlc_join_attempt` (0x6f3f4), every branch read: valid chanspec, chanspec
+  in the join list, BSSID not used by another interface, privacy bit, MAC
+  filter, strict 802.11h, channel switch element, rates, HT membership,
+  existing station entry. Our frames pass each one on paper.
+- `wlc_join_BSS` (0x6df28) has no "wait for a beacon" step for an
+  infrastructure network. It goes straight to `wlc_sendauth`.
+
+So the code says an authentication frame should follow, and the air says
+none does. One assumption is wrong, and reading more code will not say
+which. Two cases remain:
+
+1. The join filter drops us on a value we cannot see from outside (a
+   run-time setting of the controller, or a field of our response parsed
+   in a way we did not expect). The driver then raises PRUNE with a
+   reason, and SET_SSID with status 3.
+2. The authentication frame is queued and never leaves (transmit muted or
+   blocked). The 300 ms timer then gives AUTH status 2.
+
+The controller logs both: "bcm_evt: %d status %d reason %d" and
+"bcm_network: SET_SSID %d %d". One line of its log settles it.
+
+### Reading the controller's log
+
+Section 46 said nothing starts `adbd`. That was wrong. The update holds
+`etc/default.mppboard.prop` with `ro.debuggable=1` and
+`service.adb.tcp.port=9050`. This matches what dema-rc and uavpal
+document: `adb connect 192.168.53.1:9050`, no change to the controller.
+`usbnetd` gives `192.168.N.1` and a DHCP server to any `eth*` or `usb*`
+interface of the controller.
+
+- Way in: a USB to Ethernet adapter in the controller's USB port, cabled
+  to the PC. dema-rc's author says only USB 2.0, 10/100 adapters with an
+  ASIX chip worked.
+- Then, read only: `adb shell ulogcat` during a join attempt, the saved
+  log in `/update/log` (it should still hold the tests of today), and
+  `bcmwl` queries (`status`, `country`, `spect`, `assoc`).
+- The crash report folder on the controller's FTP is the other way in,
+  but a rejected join writes no report.
+
+### Solved: the Intel card was the cause (2026-12-13)
+
+With a USB Wi-Fi adapter (Realtek RTL8192EU, driver `rtl8xxxu`) as the
+access point, the real controller joined the PC's Disco at once:
+authentication, association, DHCP lease 192.168.42.33, then the ARSDK
+connection, the controller's GPS and the video (15000 RTP packets sent).
+Its light went green. Same env file as the failed tests
+(`out/real-disco.env`, `AP_LIKE_DISCO=1`, `CHANNEL=6`), same hostapd,
+same fake Disco. Only the radio changed.
+
+So the controller refuses the Intel BE201 as an access point, whatever
+the beacon says. Why is not known. We have never seen the Intel card's
+own probe responses on the air. The adapter in monitor mode beside the
+Intel access point would show them.
+
+How to run it:
+- `make real-sc2 DISCO=real WIFI_IFACE=wlx...` with `CHANNEL=6` in the
+  env file. The home Wi-Fi stays on the Intel card.
+- The adapter's own interface must be down first (`ip link set wlx...
+  down`). `rtl8xxxu` refuses a second interface while the first is up
+  ("Could not set interface discoap flags (UP): Device or resource
+  busy").
+- `rig/scripts/real-sc2-wifi.sh` checked the log with `grep -q` under
+  `pipefail`. On a long log `docker logs` got a SIGPIPE and the check
+  failed with the access point up. Fixed.
+
+The same adapter in monitor mode recorded a real join
+(`out/real-join-130834.pcap`, the real Disco on channel 6):
+- One directed probe from the controller, the Disco's probe response
+  1.3 ms later, the authentication frame 180 ms after that at 6 Mbps,
+  then association within 15 ms. Sequence numbers 706, 707, 708: the
+  shared counter, as read in the driver.
+- Both authentication frames carry a Broadcom element.
+- The real probe response: capability 0x0501, rates 8c, country FR
+  (20 dBm), power constraint, TPC report, ERP 00 (elements 42 and 47),
+  HT capabilities `8d 19 1e ff 00`: one stream, HT operation
+  `06 08 04 00`, extended capabilities, Parrot, Broadcom and WMM
+  elements.
+
+### Frame differences still open
+
+Our copied beacon against the real one (section 48): HT capabilities
+(ours 0x000c, real 0x198d), HT operation (real `06 08 04 00`), ERP (ours
+0x04, real 0x00, and the real one also sends element 47), WMM QoS info
+(ours 0x01, real 0x80), extended capabilities (ours has 0x02 in byte 3),
+our extra element 59, country power 22 against 20 dBm. None of these is
+read by the join filter. They are the next thing to copy only if the log
+points at the frame.
+
+### A USB Wi-Fi adapter with monitor mode
+
+It is no longer needed to know whether the controller sends an
+authentication frame. It is still the way to record a full join of the
+controller to the real Disco (authentication, association, first data
+frames), which the Intel card cannot see.
 
 ## Sources
 
