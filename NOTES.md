@@ -3464,7 +3464,7 @@ interface of the controller.
 - The crash report folder on the controller's FTP is the other way in,
   but a rejected join writes no report.
 
-### Solved: the Intel card was the cause (2026-12-13)
+### A USB adapter as the access point: the controller joins (2026-12-13)
 
 With a USB Wi-Fi adapter (Realtek RTL8192EU, driver `rtl8xxxu`) as the
 access point, the real controller joined the PC's Disco at once:
@@ -3474,10 +3474,8 @@ Its light went green. Same env file as the failed tests
 (`out/real-disco.env`, `AP_LIKE_DISCO=1`, `CHANNEL=6`), same hostapd,
 same fake Disco. Only the radio changed.
 
-So the controller refuses the Intel BE201 as an access point, whatever
-the beacon says. Why is not known. We have never seen the Intel card's
-own probe responses on the air. The adapter in monitor mode beside the
-Intel access point would show them.
+This pointed at the Intel BE201. The next subsection shows it is not
+that simple.
 
 How to run it:
 - `make real-sc2 DISCO=real WIFI_IFACE=wlx...` with `CHANNEL=6` in the
@@ -3502,6 +3500,81 @@ The same adapter in monitor mode recorded a real join
   HT capabilities `8d 19 1e ff 00`: one stream, HT operation
   `06 08 04 00`, extended capabilities, Parrot, Broadcom and WMM
   elements.
+
+### The Intel card on the air, and a join that works with it (2026-12-13)
+
+Two runs with the Intel card as the access point (alone on channel 6,
+unmanaged by NetworkManager, home Wi-Fi off) and the USB adapter
+recording the channel.
+
+On the air, Intel against the real Disco:
+- Beacons: Intel at 1 Mbps (CCK), the Disco at 6 Mbps (OFDM). The Intel
+  card ignores the 6 Mbps only rate set for its beacons.
+- Probe responses: Intel at 6 Mbps, the Disco at 1 Mbps.
+- Intel's authentication reply has no Broadcom element. Its association
+  response carries our HT capabilities (0x000c, two streams).
+
+Second run (`out/intel-ap-air-132320.pcap`), the controller just
+switched on, no phone plugged in: the controller did join the Intel
+card. Probe, response, authentication 200 ms later, association, DHCP
+lease. So "the controller refuses the Intel card" is too strong. But
+the link did not hold: three joins in 100 seconds. The controller
+retried its authentication frames up to five times, the access point
+sent some 200 unanswered action frames, and the controller ended one
+session with a deauthentication, reason 7.
+
+What differs from the failed tests of the morning is not settled:
+- The controller was freshly switched on.
+- No phone was plugged into it. In the morning the app was running on
+  the phone.
+- It had joined the same SSID and BSSID on the USB adapter minutes
+  before.
+
+Next: the USB adapter rig with the phone and the app plugged in, to see
+if the join still happens and holds. Then the same with the Intel card.
+
+### The Intel card does not answer the controller's RTS (2026-12-13)
+
+The controller sends an RTS frame before every frame it addresses to the
+access point, the authentication frame included. It waits for the CTS
+answer before it sends the frame itself. The captures show how each access
+point answers:
+
+| Access point | Controller RTS | Followed by a CTS to the controller |
+| --- | --- | --- |
+| Real Disco | 6782 | 6025 (89 %) |
+| Intel card, no phone, joined three times | 14228 | 30 seen, about 7 % judged by the frames that follow |
+| Intel card, phone plugged in, app open | 1577 | 0 |
+
+In the last run the controller sent directed probes, got our responses,
+then sent bursts of about 35 RTS every 1.5 seconds. No CTS came back, and
+no authentication frame went on the air. This is the pattern of the morning
+failures: probes 1.5 seconds apart and no authentication frame. So the
+morning failures are explained: the authentication frame was waiting behind
+an RTS that the Intel card did not answer.
+
+In the run with joins, a few RTS were answered and the frames behind them
+went out. That is why the link came up and dropped again.
+
+Checks on the Intel card alone, with the USB adapter as a client in its own
+network namespace: 30 of 30 pings of 1000 bytes, 0 retries, with the RTS
+threshold of the client at its default and at 0. So the card acknowledges a
+normal client on the Disco's address. The capture was not possible in this
+test, so it does not prove the client really sent RTS frames.
+
+Not known yet:
+
+- Why the Intel card ignores these RTS frames. The controller is heard at
+  -22 dBm, the same level as the USB client, so a too strong signal alone
+  does not explain it.
+- Why the run without the phone got a few answers and the run with the
+  phone got none. Two runs are not enough to blame the phone.
+- What the CTS frames to `e0:3e:44:04:00:00` are. They come 0.1 ms after a
+  controller RTS, at the controller's signal level, 226 times in the run
+  with the phone. The address has a Broadcom prefix.
+
+For the rig, the answer is to use a USB adapter as the access point for the
+real controller. The RTL8192EU one works.
 
 ### Frame differences still open
 
