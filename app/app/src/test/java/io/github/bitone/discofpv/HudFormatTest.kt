@@ -55,8 +55,8 @@ class HudFormatTest {
     @Test fun record() {
         assertEquals("REC 1 min", HudFormat.record(1000, 66_000, null))
         assertEquals("REC <1 min", HudFormat.record(5000, 1000, null))
-        assertEquals("SD 29.4 GB", HudFormat.record(null, 0, 29_400_000_000))
-        assertEquals("SD --", HudFormat.record(null, 0, null))
+        assertEquals("MEM 29.4 GB", HudFormat.record(null, 0, 29_400_000_000))
+        assertEquals("MEM --", HudFormat.record(null, 0, null))
     }
 
     @Test fun flyingState() {

@@ -165,7 +165,7 @@ sticks.
 6. [ ] Circling: 30 s at a waypoint. Does the Disco circle there for
    about that long, and with what radius?
 7. [ ] Photos every 2 s between two waypoints, then stopped. Count the
-   photos on the SD card against the time between those waypoints.
+   photos in the Disco's storage against the time between those waypoints.
    Video start and stop at waypoints.
 8. [ ] End "return home" and end "land": what the Disco does at the end.
 9. [ ] Pause and resume in flight.

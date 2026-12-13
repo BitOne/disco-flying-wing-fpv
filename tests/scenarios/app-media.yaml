@@ -49,14 +49,14 @@ steps:
   # the HUD: the Disco's free storage, then the recording time
   - back
   - tap_text: Flight view
-  - expect_texts: ["SD 29."]
+  - expect_texts: ["MEM 29."]
     timeout: 15000
   - send: [button b]
   - expect_texts: ["REC <1 min"]
     timeout: 10000
   - screenshot: hud-recording
   - send: [button b]
-  - expect_texts: ["SD 29."]
+  - expect_texts: ["MEM 29."]
     timeout: 10000
   - send: [media_clear]
   - shell: rm -rf "/sdcard/DCIM/Disco FPV"

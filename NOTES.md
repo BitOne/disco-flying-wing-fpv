@@ -2474,7 +2474,7 @@ firmware updater. All go through FTP, which the fake lacks (T9.5).
 Plan proposed to the user (see the reply of 2026-11-21):
 - settings for the Disco (geofence, return home, circling);
 - a flight log recorded on the phone, with GPX/KML/CSV export;
-- recording and SD card media;
+- recording and the media in the Disco's internal storage;
 - link quality and wind estimate on the HUD;
 - a free flight plan editor;
 - then firmware updates from a local file, and F-Droid.
@@ -3613,7 +3613,7 @@ log was recorded over wireless debugging, kept outside the repository.
   crash.
 - Video: ok in the flight view and in the headset view. Head tracking and
   the recentre button (rear left) work.
-- Telemetry: battery, controller battery, link, SD card, GPS satellites
+- Telemetry: battery, controller battery, link, free storage, GPS satellites
   and camera tilt shown.
 - PITOT warning: the Disco sends `PitotCalibrationStateChanged
   State=REQUIRED`. The app has no calibration screen; FreeFlight did it.
@@ -3659,6 +3659,8 @@ App 0.4.3, after the bench:
   and the flights list shows it next to the date. Flights recorded before
   show "Disco not recorded". The three flights on the phone come from
   before this change, so their Disco is not known.
+- The HUD's free storage read "SD 29.4 GB", but the Disco has no SD
+  card: it records to internal storage. It now reads "MEM 29.4 GB".
 - Settings, SkyController 2: the controller's firmware, hardware and
   battery (percent, and charging or on battery). The controller sends no
   voltage: in the bench log it sends only

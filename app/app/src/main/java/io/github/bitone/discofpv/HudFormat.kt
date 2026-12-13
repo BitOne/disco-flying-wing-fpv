@@ -32,14 +32,14 @@ object HudFormat {
      * Recording: "REC <1 min", "REC 3 min" (whole minutes: a line changing
      * every second, with LAST FIX's, keeps the screen from ever being idle,
      * which UIAutomator and accessibility services wait for); otherwise the
-     * Disco's free storage: "SD 29.4 GB".
+     * Disco's free internal storage: "MEM 29.4 GB". The Disco has no SD card.
      */
     fun record(sinceMs: Long?, nowMs: Long, freeBytes: Long?): String {
         if (sinceMs != null) {
             val min = ((nowMs - sinceMs) / 60_000).coerceAtLeast(0)
             return if (min < 1) "REC <1 min" else "REC $min min"
         }
-        return "SD " + (freeBytes?.let { String.format(Locale.US, "%.1f GB", it / 1e9) } ?: UNKNOWN)
+        return "MEM " + (freeBytes?.let { String.format(Locale.US, "%.1f GB", it / 1e9) } ?: UNKNOWN)
     }
 
     /** Below this the Disco's storage is nearly full (about 5 min of video). */
