@@ -1,8 +1,8 @@
 # Bench checklist (app 0.4.3)
 
-Everything here has only been tested against the fake SkyController 2
-and Disco, built from firmware 1.7.1 (Disco) and 1.0.9 (controller).
-This list is what only the real hardware can tell. It extends the risk
+The app was built and tested against the fake SkyController 2 and Disco
+(firmware 1.7.1 for the Disco, 1.0.9 for the controller). This list is
+what only the real hardware can tell. It extends the risk
 review in `NOTES.md` section 29 (task T8.6) with what was built since.
 
 Note that section 29's "the app sends no flight command" is no longer
@@ -10,15 +10,20 @@ true: a flight plan start takes off, and the Disco settings, Wi-Fi
 country and RC receiver screens write to the Disco.
 
 Mark each line ok, failed (with what happened) or skipped, and bring
-the results back for `NOTES.md`. The first bench (2026-12-13, app
-0.4.1) is in `NOTES.md`, "Bench with the real Disco, part A".
+the results back for `NOTES.md`.
+
+The first bench (2026-12-13, app 0.4.1, propeller off, indoors) is in
+`NOTES.md`, "Bench with the real Disco, part A". Its lines are ticked
+below, with its date. A line ticked then but changed since says what to
+check again. Unticked lines are still to do.
 
 FreeFlight is not needed: the app has the settings, the calibrations and
 the media that FreeFlight had.
 
 ## 0. Before
 
-- [ ] **Remove the propeller.** It stays off for all of part A.
+- [x] **Remove the propeller.** It stays off for all of part A.
+  (2026-12-13)
 - [ ] Install `out/disco-fpv-0.4.3.apk`. It is signed with the same key
   as the earlier versions, so it updates in place and keeps the settings
   and plans.
@@ -26,7 +31,7 @@ the media that FreeFlight had.
   return home altitude and delay. Part A changes some.
 - [ ] Work outdoors with a clear sky, so both the Disco and the phone get
   a GPS fix.
-- [ ] Record logcat for the whole session. The phone's USB port is taken
+- [x] Record logcat for the whole session. (2026-12-13) The phone's USB port is taken
   by the controller, so use wireless debugging:
   `adb connect <phone>:<port>`, then `adb logcat -v time > bench.log`.
 - [ ] Turn on Do Not Disturb on the phone.
@@ -35,22 +40,30 @@ the media that FreeFlight had.
 
 ### Connection and video (section 29, steps 2, 5, 6)
 
-- [ ] The controller is plugged in and the app is chosen as its default
+- [x] The controller is plugged in and the app is chosen as its default
   app: it connects, with no crash on this Android version (T8.1).
-- [ ] Video shows in the flight view and in the headset view.
+  (2026-12-13, Fairphone 5, Android 15)
+- [x] Video shows in the flight view and in the headset view.
+  (2026-12-13, with head tracking and the recentre button)
 - [ ] The firmware versions on screen are the Disco's 1.7.1 and the
   controller's.
-- [ ] Telemetry: battery, GPS and alarms make sense.
+- [x] Telemetry: battery, GPS and alarms make sense. (2026-12-13: the
+  batteries, link, free storage, satellites and tilt showed; the PITOT
+  warning came from the Disco, which asked for a pitot calibration)
 - [ ] Calibration (Disco settings, Calibrate the sensors): the airspeed sensor
   (hold the Disco vertical, nose up, 5 s), the Disco's compass (three
   axes), the level on a flat surface, the controller's compass. Note what
-  each step reports, and whether the PITOT warning goes away.
-- [ ] Pull and replug the cable 5 times. The video comes back each time,
-  and the HUD flags the outage.
-- [ ] Move the tilt slider through its range. The horizon and the TILT
-  value match the picture.
+  each step reports, and whether the PITOT warning goes away. (The
+  calibration screen was added after the first bench, for this warning.)
+- [x] Pull and replug the cable 5 times. The video comes back each time,
+  and the HUD flags the outage. (2026-12-13: the link came back each
+  time. Whether the HUD flagged it was not noted)
+- [x] Move the tilt slider through its range. The horizon and the TILT
+  value match the picture. (2026-12-13, also in the headset view with
+  head tracking on. The centre target hid too early; fixed in 0.4.2)
 - [ ] HUD: Wi-Fi signal, recording time or free storage, battery to get
-  home.
+  home. (2026-12-13: the link and free storage showed. The battery to
+  get home needs a flight, part B)
 - [ ] logcat: look for acknowledgement retries, the lag FreeFlight has
   (risk 7).
 
@@ -58,10 +71,12 @@ the media that FreeFlight had.
 
 - [ ] Unplug the phone, then force stop the app. In both cases the
   controller still flies the Disco. The surfaces do not move with the
-  sticks on the ground, so this needs a flight (part B).
+  sticks on the ground (seen 2026-12-13), so this needs a flight
+  (part B).
 - [ ] With the app in front: the take-off/land, return home, loiter and
   record buttons act on the Disco, and the map, HUD and recenter buttons
-  work.
+  work. (2026-12-13: record, photo and recentre worked; the others are
+  still to check)
 - [ ] Kill the app. Those buttons go back to their normal actions (the
   button grabs are released).
 - [ ] If the controller's mapping was ever changed: no flight action is
@@ -81,7 +96,9 @@ the media that FreeFlight had.
 
 - [ ] Record a short video (B) and take a photo (A) from the controller.
   The HUD shows the red REC dot, then PHOTO. Both show in Photos and
-  videos.
+  videos. (2026-12-13: both listed in the media screen, but the HUD
+  showed nothing. The REC time and PHOTO were added in 0.4.2: check
+  them)
 - [ ] Download them to the gallery, cancel one download partway, then
   delete one.
 
@@ -134,6 +151,20 @@ stay **within 2 km** and inside the flying zone.
   (`adb shell dumpsys thermalservice`, `adb shell dumpsys battery`).
 - [ ] Video latency on the real link: film the phone's screen next to a
   clock that the Disco's camera is also filming.
+
+### The new HUD (next version, after 0.4.3)
+
+- [ ] Classic, minimal and jet fighter: the icons and values are easy to
+  read over the real video, outdoors and in the headset.
+- [ ] The battery gauge's colours and the tick for the way home make
+  sense next to the percentage.
+- [ ] Turn the controller's right wheel: the exposure changes on the
+  video, and "+0.3 EV" shows for 2 s at the bottom of the HUD.
+- [ ] Warnings show as coloured pills in the middle and do not hide the
+  centre of the picture.
+- [ ] Connect the Disco from Visible Discos: the main screen shows it on
+  one line, CONNECTED, not twice (the DISCO-007377 double line). The
+  old second line goes away by itself.
 
 ### Not on the bench
 

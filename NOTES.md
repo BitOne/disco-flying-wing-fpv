@@ -3813,6 +3813,98 @@ All axes linear, none inverted. The fake had pitch and gaz on the other
 sticks, A and B free, and the settings button as APP_0. It now matches
 this table.
 
+### The HUD redrawn with icons (2026-12-14)
+
+FreeFlight 6 and 7 (Anafi) were the inspiration, not a model: icons
+instead of words where an icon is clear, values large with a small unit,
+white by default.
+
+- **Colours:** white when fine, amber (#FFB020) to watch, red (#FF4D4D)
+  to act now. The battery bar is green when fine. Rules in `HudStyle`
+  (unit-tested): the battery is red at or under what the way home needs
+  (or 10 % when unknown), amber within 10 points of it (or 20 %).
+- **Battery gauge:** a white tick marks what the way home needs; the part
+  under it is amber, so the spare is the green part above it.
+- **Classic:** one row along the top. Air speed (ground speed under it),
+  height, distance home; a heading strip with home (green) and the wind
+  on it; then the Disco's battery, the controller's, the Wi-Fi bars and
+  the satellites, with "3 min home, spare 47 %" under them. At the
+  bottom left the state in a pill, the recording time or the free
+  storage, and the camera tilt.
+- **Minimal:** speed and height large in the bottom corners, a faint ring
+  around the centre with the home arrow and distance and the wind arrow.
+  The controller, Wi-Fi and GPS are small icons, green while fine; their
+  numbers show only when something is wrong.
+- **Jet fighter:** unchanged, with icons for the tape labels and the
+  bottom row.
+- **Warnings:** pills in the middle (below the centre in jet fighter),
+  with an icon each: red to act, amber to watch, dark for a notice. Four
+  at most, the rest counted.
+- **Exposure:** the controller's right wheel (the right slider's ends)
+  already sends `CAMERA_EXPOSITION_DEC/INC` through its own mapping; the
+  app does not grab it. The HUD shows "+0.3 EV" for 2 s after each
+  change, read from `MainCamera.exposureCompensation()`.
+- **Font:** sans-serif medium with tabular digits (`tnum`), so numbers do
+  not jump as they change.
+- The views draw on a canvas, sized from the HUD area's height, so the
+  same views serve the flight view and the headset. Their accessibility
+  descriptions keep the old text ("ALT 42.5 m", "BAT 64 %"...), which the
+  end-to-end scenarios read.
+- **Headset:** sized from the area's height alone, the values were about
+  12 px in the lens area, against 20 px for the old text HUD. The views
+  now take a scale (`hudScale`), 1.3 in the headset. Classic then lacks
+  room for one row: when the area is under 2000 layout units wide, the
+  heading strip goes under the top row and the time home to the bottom
+  right. The unplug scenario's blank check moved below the warning
+  pills, which now sit where the old HUD drew nothing.
+- **Fix found on the way:** the wind and the way home are averaged over
+  time, but the binder updated them only when the SDK reported a change.
+  With steady telemetry they stayed stale (the wind scenario failed after
+  90 s). The screen now ticks the binder every second.
+
+### The double Disco line: a GroundSdk bug, patched (2026-12-14)
+
+The pairing scenario (`app-controller-drones.yaml`) failed at its last
+step. After the controller switches to DISCO-123456, the main screen
+lists it twice:
+
+    DISCO-123456 (serial ...123456) (DISCO): CONNECTING
+    DISCO-123456 (serial ...6:2318) (DISCO): CONNECTED
+
+The cause is in GroundSdk (`RCController`, `ArsdkProxy`):
+
+- The app connects a Disco from the controller's list by its serial
+  (`DroneFinder.connect`). GroundSdk makes a device under the serial and
+  asks the drone manager to connect. That device stays CONNECTING.
+- The SkyController 2 then reports the link with the older
+  `DeviceState.ConnexionChanged`, which has only the name and the model.
+  GroundSdk makes up a uid for it, `SC:<name>:<model id>` (2318 is the
+  Disco), and that second device gets the link.
+
+The fake controller sends only `ConnexionChanged`. The double
+DISCO-007377 line on the real bench is very likely the same bug.
+
+Fixed in GroundSdk, patch
+`patches/packages/groundsdk-android/0010-sc2-one-uid-per-drone.patch`, to
+offer to Unified GroundSdk later with the other patches. When
+`ConnexionChanged` arrives, `RCController` asks `ArsdkProxy` for the uid:
+
+1. the drone last asked to connect, if it has this name and model;
+2. else the only known drone with this name and model;
+3. else the made-up `SC:` uid, as before.
+
+So a Disco connected from Visible Discos has one device, under its
+serial. A Disco the controller joins by itself, never connected from the
+list, keeps the `SC:` uid. Once the serial is found, an old `SC:` device
+with that name is forgotten on the phone only
+(`DeviceController.forgetLocally`). The usual forget would also send a
+forget for the made-up uid to the controller. This also cleans the bench
+phone's double DISCO-007377 record at the next connection.
+
+The pairing scenario caught that second case: DISCO-FAKE01, first joined
+by the controller (`SC:`), then connected from the list (serial), showed
+twice until the old device was forgotten. It passes now.
+
 ### FreeFlight's pitot calibration
 
 From the decompiled FreeFlight Pro (`DroneCalibrationUiController`): one
