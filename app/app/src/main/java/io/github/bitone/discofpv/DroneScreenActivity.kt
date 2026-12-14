@@ -68,7 +68,10 @@ abstract class DroneScreenActivity : Activity() {
                 lastVideoState = state
             }
             hud?.setVideoAlert(videoWatchdog.alert(now))
-            if (++ticks % 4 == 0) hud?.refreshAlerts()
+            if (++ticks % 4 == 0) {
+                hud?.refreshAlerts()
+                hudBinder?.tick()
+            }
             if (videoWatchdog.shouldRestart(now)) {
                 if (videoWatchdog.restarts > RESTARTS_BEFORE_RECREATE && now - lastRecreate > RECREATE_EVERY_MS) {
                     // stream restarts don't help: the view itself is stuck
@@ -114,10 +117,10 @@ abstract class DroneScreenActivity : Activity() {
         val store = if (settings.rememberLastFix) LastFixStore(this) else null
         val alarm = if (settings.wayHomeWarnings && settings.wayHomeAlarm) WarningAlarm(this) else null
         warningAlarm = alarm
-        HudBinder(groundSdk, drone, store, settings.wayHomeWarnings) {
+        hudBinder = HudBinder(groundSdk, drone, store, settings.wayHomeWarnings) {
             h.submit(it)
             alarm?.update(it.alerts, System.currentTimeMillis())
-        }.bind()
+        }.also { it.bind() }
         hudButton = HudButton(
             groundSdk, settings.mapButton, onCycle = { cycleHud() },
             onMap = { pressed ->
@@ -131,6 +134,7 @@ abstract class DroneScreenActivity : Activity() {
 
     private var refusedShown: String? = null
     private var warningAlarm: WarningAlarm? = null
+    private var hudBinder: HudBinder? = null
 
     /**
      * The buttons the app could not take, for [REFUSED_MS] when the screen

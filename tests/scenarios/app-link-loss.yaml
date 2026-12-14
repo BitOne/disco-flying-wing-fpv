@@ -21,7 +21,7 @@ steps:
     timeout: 30000
   - send: [drone_link lost]
   - expect_texts: [LINK LOST, ALT --, BAT --, "LAST FIX 45.18850 5.72450"] # where to look for it
-  - expect_image: { region: [0.3, 0.25, 0.7, 0.75], max_contrast: 5 }
+  - expect_image: { region: [0.3, 0.4, 0.7, 0.75], max_contrast: 5 }
   - screenshot: link-lost
   - send: [drone_link ok]
   - expect_texts: [FLYING, ALT 33.3 m, BAT 64 %]

@@ -21,6 +21,7 @@ steps:
   - screenshot: sim-classic
   - send: [button settings]
   - expect_texts: ["HUD MINIMAL"]
+  - screenshot: sim-minimal
   - send: [button settings]
   - expect_texts: ["HUD FIGHTER"]
   - screenshot: sim-fighter

@@ -196,7 +196,7 @@ class MapHudView @JvmOverloads constructor(
         }
     }
 
-    private companion object {
+    companion object {
         const val SIZE = 0.42f
         const val MARGIN = 0.02f
     }

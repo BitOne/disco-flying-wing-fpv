@@ -2,51 +2,19 @@
 <!-- HUD for the headset view, rendered as the HMD overlay in both eyes. The
      overlay covers the lens render area (54 x 41 mm) with the 16:9 video
      letterboxed in it; through the lenses only the middle of the picture is
-     seen, so everything stays in a centred area of the video (HudArea,
-     size set in the settings): flight data on its top line, systems on its
-     bottom line, warnings below the centre, the drawn modes inside it.
-     Same view ids as hud.xml, so Hud serves both. HeadsetHudSizer sets the
-     area, text sizes and gaps from the overlay's size. -->
+     seen, so every view draws in a centred area of the video (HudArea,
+     size set in the settings), scaled to it. Same views and ids as
+     hud.xml, so Hud serves both. HeadsetHudSizer sets the area and the
+     banner's text size from the overlay's size. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hud"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <FrameLayout
+    <io.github.bitone.discofpv.ClassicHudView
         android:id="@+id/hud_classic"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <LinearLayout
-            android:id="@+id/hud_top"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="2dp"
-            android:orientation="horizontal">
-
-            <TextView android:id="@+id/hud_state" style="@style/HudHeadset" />
-            <TextView android:id="@+id/hud_altitude" style="@style/HudHeadset" />
-            <TextView android:id="@+id/hud_air_speed" style="@style/HudHeadset" />
-            <TextView android:id="@+id/hud_camera" style="@style/HudHeadset" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/hud_bottom"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="2dp"
-            android:orientation="horizontal">
-
-            <TextView android:id="@+id/hud_battery" style="@style/HudHeadset" />
-            <TextView android:id="@+id/hud_rc_battery" style="@style/HudHeadset" />
-            <TextView android:id="@+id/hud_link" style="@style/HudHeadset" />
-            <TextView android:id="@+id/hud_home_eta" style="@style/HudHeadset" />
-            <TextView android:id="@+id/hud_gps" style="@style/HudHeadset" />
-            <TextView android:id="@+id/hud_ground_speed" style="@style/HudHeadset" />
-        </LinearLayout>
-    </FrameLayout>
+        android:layout_height="match_parent" />
 
     <io.github.bitone.discofpv.MinimalHudView
         android:id="@+id/hud_minimal"
@@ -66,20 +34,26 @@
         android:layout_height="match_parent"
         android:visibility="gone" />
 
-    <!-- where the centred view is when the camera looks elsewhere -->
     <io.github.bitone.discofpv.CenterIndicatorView
         android:id="@+id/hud_center"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
+
     <io.github.bitone.discofpv.RecordDotView
         android:id="@+id/hud_rec"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <TextView
+    <io.github.bitone.discofpv.AlertPillsView
         android:id="@+id/hud_alerts"
-        style="@style/HudAlert"
-        android:layout_gravity="center"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <io.github.bitone.discofpv.HudChipView
+        android:id="@+id/hud_chip"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:visibility="gone" />
 
     <TextView

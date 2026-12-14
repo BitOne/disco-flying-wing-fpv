@@ -11,7 +11,7 @@ app:
   package: io.github.bitone.discofpv
   activity: .MainActivity
 steps:
-  - send: [drone_link ok, drone_add PI040409FAKE123456 DISCO-123456, drone_add PI040409FAKE654321 DISCO-654321 wpa2]
+  - send: [drone_link ok, rc_battery 100, drone_add PI040409FAKE123456 DISCO-123456, drone_add PI040409FAKE654321 DISCO-654321 wpa2]
   - restart_app
   - expect_texts: ["DISCO-FAKE01 (DISCO): CONNECTED"]
     timeout: 20000

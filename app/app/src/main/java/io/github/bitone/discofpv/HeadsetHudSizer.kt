@@ -6,20 +6,17 @@ package io.github.bitone.discofpv
 import android.graphics.RectF
 import android.util.TypedValue
 import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
  * Lays out the headset HUD (hud_headset.xml) from the overlay's size: the
  * HUD area (HudArea: the middle of the video, the part seen through the
- * lenses, [percent] of it) for the drawn modes, the classic lines at its
- * top and bottom, the warnings below its centre. The HMD overlay has a
- * fixed physical size (the lens render area, 54 mm wide), so its width in
- * pixels follows the screen's density, while sp text follows the user's
- * density setting: text sizes come from the area's width instead. Each
- * classic line holds up to [LINE_CHARS] monospace characters plus the gaps
- * between the values.
+ * lenses, [percent] of it), where every HUD view draws, scaled to it, and
+ * the mode banner's text size. The HMD overlay has a fixed physical size
+ * (the lens render area, 54 mm wide), so its width in pixels follows the
+ * screen's density, while sp text follows the user's density setting: the
+ * banner's size comes from the area's width instead, as for a line of up
+ * to [LINE_CHARS] monospace characters plus the gaps between values.
  */
 object HeadsetHudSizer {
     /** Longest line: "EMERGENCY LANDING", "ALT 120.0 m", "AIR 15.2 m/s". */
@@ -34,6 +31,8 @@ object HeadsetHudSizer {
 
     /** Margin for font metrics and rounding. */
     const val SAFETY = 0.95
+
+    const val SCALE = 1.3f
 
     /** Text size in pixels for a line [widthPx] wide. */
     fun textSizePx(widthPx: Int): Float {
@@ -59,27 +58,8 @@ object HeadsetHudSizer {
         val a = HudArea.headset(width, height, percent)
         val area = RectF(a[0], a[1], a[2], a[3])
         hud?.setArea(area)
+        hud?.setScale(SCALE)
         val size = textSizePx(area.width().toInt())
-        val margin = marginPx(size)
-        // classic lines at the top and bottom of the area
-        root.findViewById<View>(R.id.hud_classic)?.setPadding(
-            area.left.toInt(), area.top.toInt(), (width - area.right).toInt(), (height - area.bottom).toInt())
-        for (rowId in intArrayOf(R.id.hud_top, R.id.hud_bottom)) {
-            val row = root.findViewById<ViewGroup>(rowId) ?: continue
-            for (i in 0 until row.childCount) {
-                val text = row.getChildAt(i) as? TextView ?: continue
-                text.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
-                val params = text.layoutParams as LinearLayout.LayoutParams
-                params.marginStart = margin
-                params.marginEnd = margin
-                text.layoutParams = params
-            }
-        }
-        // warnings: below the centre of the area
-        root.findViewById<TextView>(R.id.hud_alerts)?.apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
-            translationY = area.height() * 0.22f
-        }
         root.findViewById<TextView>(R.id.hud_mode_banner)?.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 1.4f)
     }
 }

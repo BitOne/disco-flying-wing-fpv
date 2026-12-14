@@ -17,8 +17,8 @@ import kotlin.math.abs
  * Jet fighter style HUD: artificial horizon with a pitch ladder (rolls and
  * moves with the attitude) around a fixed aircraft symbol, speed tape on the
  * left (air speed, or ground speed without a pitot reading), altitude tape on
- * the right, heading tape at the top with a home marker, battery, state and
- * GPS along the bottom, the camera tilt above them. The horizon is the
+ * the right, heading tape at the top with a home marker, battery gauge,
+ * state and GPS along the bottom, the camera tilt above them. The horizon is the
  * camera's: attitude plus camera tilt. Everything is sized from the HUD
  * area, so it works full screen and in each eye of the headset.
  */
@@ -112,15 +112,15 @@ class FighterHudView @JvmOverloads constructor(
         halfRange: Double,
         minorStep: Double,
         majorStep: Double,
-        label: String,
+        icon: HudIcon,
         minValue: Double?,
     ) {
         val cy = h / 2f
         val half = h * 0.25f
         canvas.drawLine(edgeX, cy - half, edgeX, cy + half, line)
+        drawIcon(canvas, icon, edgeX + side * w * 0.035f, cy - half - text.textSize * 1.1f, text.textSize * 1.2f)
         text.color = HUD_COLOR
-        text.textAlign = Paint.Align.CENTER
-        canvas.drawText(label, edgeX + side * w * 0.035f, cy - half - text.textSize * 0.6f, text)
+        text.typeface = MEDIUM
         val v = value ?: return
         val pxPerUnit = half / halfRange
         text.textAlign = if (side < 0) Paint.Align.RIGHT else Paint.Align.LEFT
@@ -148,7 +148,7 @@ class FighterHudView @JvmOverloads constructor(
     private fun drawSpeedTape(canvas: Canvas, m: HudModel) {
         val air = m.airSpeed
         drawTape(canvas, w * 0.19f, -1, air ?: m.groundSpeed, 15.0, 1.0, 5.0,
-            if (air != null) "AIR" else "GND", 0.0)
+            if (air != null) HudIcon.AIR_SPEED else HudIcon.GROUND_SPEED, 0.0)
         if (air != null && m.groundSpeed != null) {
             text.textAlign = Paint.Align.RIGHT
             canvas.drawText("GS ${HudTape.value(m.groundSpeed)}", w * 0.19f,
@@ -157,7 +157,7 @@ class FighterHudView @JvmOverloads constructor(
     }
 
     private fun drawAltitudeTape(canvas: Canvas, m: HudModel) {
-        drawTape(canvas, w * 0.81f, 1, m.altitude, 50.0, 5.0, 10.0, "ALT", null)
+        drawTape(canvas, w * 0.81f, 1, m.altitude, 50.0, 5.0, 10.0, HudIcon.ALTITUDE, null)
     }
 
     private fun drawHeadingTape(canvas: Canvas, m: HudModel) {
@@ -193,25 +193,37 @@ class FighterHudView @JvmOverloads constructor(
         path.lineTo(x - s, y - s * 1.1f)
         path.close()
         canvas.drawPath(path, fill)
-        text.textAlign = Paint.Align.LEFT
-        canvas.drawText(HudFormat.home(m.homeDistance), cx + w * 0.21f, y + text.textSize / 3, text)
+        val (distance, unit) = HudStyle.distance(m.homeDistance)
+        drawIcon(canvas, HudIcon.HOME, cx + w * 0.21f + text.textSize * 0.6f, y - text.textSize * 0.1f, text.textSize * 1.1f)
+        drawValue(canvas, distance, unit, cx + w * 0.21f + text.textSize * 1.4f, y + text.textSize / 3, text.textSize)
     }
 
     private fun drawBottomRow(canvas: Canvas, m: HudModel) {
+        val size = text.textSize
         val y = h * 0.9f
+        val left = w * 0.12f
         HudAlerts.camera(m.cameraTilt, m.cameraPan)?.let {
-            text.textAlign = Paint.Align.LEFT
-            text.color = HUD_COLOR
-            canvas.drawText(it, w * 0.12f, y - text.textSize * 1.3f, text)
+            drawIcon(canvas, HudIcon.CAMERA, left + size * 0.55f, y - size * 1.65f, size * 1.1f)
+            drawValue(canvas, it.removePrefix("TILT "), "", left + size * 1.4f, y - size * 1.3f, size)
         }
-        text.textAlign = Paint.Align.LEFT
-        text.color = colorFor(HudFormat.isLowBattery(m.battery))
-        canvas.drawText(HudFormat.battery("BAT", m.battery), w * 0.12f, y, text)
-        text.textAlign = Paint.Align.CENTER
-        text.color = colorFor(!m.connected)
-        canvas.drawText(HudFormat.stateLine(m.connected, m.flyingState), w / 2f, y, text)
-        text.textAlign = Paint.Align.RIGHT
-        text.color = HUD_COLOR
-        canvas.drawText(HudFormat.gps(m.gpsFixed, m.satellites), w * 0.88f, y, text)
+        val battery = HudStyle.batteryLevel(m.battery, m.estimate.homeBattery)
+        drawIcon(canvas, HudIcon.WING, left + size * 0.55f, y - size * 0.35f, size * 1.1f)
+        val bw = size * 2.3f
+        drawBattery(canvas, left + size * 1.4f, y - size * 0.8f, bw, size * 0.9f, m.battery, m.estimate.homeBattery)
+        drawValue(canvas, m.battery?.toString() ?: HudFormat.UNKNOWN, "%", left + size * 2.2f + bw, y, size,
+            color = levelColor(battery))
+        val state = HudFormat.stateLine(m.connected, m.flyingState)
+        val stateColor = colorFor(!m.connected)
+        text.textSize = size
+        text.typeface = MEDIUM
+        val stateWidth = size * 1.5f + text.measureText(state)
+        drawIcon(canvas, HudStyle.stateIcon(m.connected, m.flyingState), w / 2 - stateWidth / 2 + size * 0.55f,
+            y - size * 0.35f, size * 1.1f, stateColor)
+        drawLabel(canvas, state, w / 2 - stateWidth / 2 + size * 1.5f, y, size, color = stateColor)
+        val gps = HudStyle.gpsLevel(m.gpsFixed)
+        val satellites = if (m.gpsFixed == true) (m.satellites ?: 0).toString() else HudFormat.UNKNOWN
+        val satWidth = drawValue(canvas, satellites, "", w * 0.88f, y, size, Paint.Align.RIGHT, levelColor(gps))
+        drawIcon(canvas, HudIcon.SATELLITE, w * 0.88f - satWidth - size * 0.75f, y - size * 0.35f, size * 1.1f,
+            levelColor(gps))
     }
 }

@@ -1,31 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- HUD text over video: bold, light green, dark shadow for any background. -->
+    <!-- HUD text over video: white, dark shadow for any background. -->
     <style name="Hud">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:text">@string/hud_unknown</item>
         <item name="android:textSize">20sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:fontFamily">monospace</item>
-        <item name="android:textColor">#B8FFB0</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">#FFFFFF</item>
         <item name="android:shadowColor">#E0000000</item>
         <item name="android:shadowDx">2</item>
         <item name="android:shadowDy">2</item>
         <item name="android:shadowRadius">3</item>
-    </style>
-
-    <!-- Headset HUD: one line at the top and the bottom of the HUD area;
-         size and gaps set by HeadsetHudSizer. -->
-    <style name="HudHeadset" parent="Hud">
-        <item name="android:maxLines">1</item>
-    </style>
-
-    <!-- Warnings: centred lines in the warning colour. -->
-    <style name="HudAlert" parent="Hud">
-        <item name="android:text"></item>
-        <item name="android:gravity">center</item>
-        <item name="android:textColor">#FF6040</item>
     </style>
 
     <!-- Settings screen rows: a full-width card, the setting and its value. -->

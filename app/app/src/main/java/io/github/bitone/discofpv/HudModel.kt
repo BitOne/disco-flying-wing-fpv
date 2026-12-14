@@ -48,6 +48,7 @@ data class HudModel(
     val lastFix: LastFix? = null,
     /** Recent positions, oldest first, for the moving map. */
     val trail: List<GeoPoint> = emptyList(),
+    val exposure: Double? = null,
 ) {
     /** Where the drone is or was last seen: the position, else the last fix. */
     val mapPosition: GeoPoint?

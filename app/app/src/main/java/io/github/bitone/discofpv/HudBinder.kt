@@ -68,6 +68,13 @@ class HudBinder(
         onModel(model)
     }
 
+    /**
+     * Updates the model with no new telemetry: the wind and the way home
+     * are averaged over time, and the SDK reports only changes, so with
+     * steady telemetry they would stay stale. Call it every second.
+     */
+    fun tick() = update { it }
+
     private fun updateAlerts(change: (HudAlerts.Inputs) -> HudAlerts.Inputs) {
         alertInputs = change(alertInputs)
         update { it }
@@ -167,7 +174,8 @@ class HudBinder(
             } else {
                 null
             }
-            update { it.copy(recordingSinceMs = since) }
+            val ev = HudStyle.ev(c?.exposureCompensation()?.value?.name)
+            update { it.copy(recordingSinceMs = since, exposure = ev) }
             val photo = c?.photoState()
             val taken = PhotoEvents.taken(lastPhotoState, lastPhotoId, photo?.get()?.name, photo?.latestMediaId())
             lastPhotoState = photo?.get()?.name

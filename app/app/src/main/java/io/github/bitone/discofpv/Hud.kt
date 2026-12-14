@@ -12,18 +12,20 @@ import android.widget.TextView
  * One HUD (hud.xml or hud_headset.xml under [root]): renders [HudModel]
  * in the current [HudMode], switches modes (showing the new mode's name for
  * a moment), shows the moving map in a small square at the bottom right
- * over any mode on demand ([showMap]), and the warnings ([HudModel.alerts],
- * last fix) in every mode.
+ * over any mode on demand ([showMap]), the warnings ([HudModel.alerts],
+ * last fix) as pills in every mode, and the exposure for a moment after
+ * it changes.
  */
 class Hud(private val root: View, mode: HudMode) {
 
-    private val classic: View = root.findViewById(R.id.hud_classic)
+    private val classic: ClassicHudView = root.findViewById(R.id.hud_classic)
     private val minimal: MinimalHudView = root.findViewById(R.id.hud_minimal)
     private val fighter: FighterHudView = root.findViewById(R.id.hud_fighter)
     private val map: MapHudView = root.findViewById(R.id.hud_map)
     private val center: CenterIndicatorView = root.findViewById(R.id.hud_center)
     private val rec: RecordDotView = root.findViewById(R.id.hud_rec)
-    private val alerts: TextView = root.findViewById(R.id.hud_alerts)
+    private val alerts: AlertPillsView = root.findViewById(R.id.hud_alerts)
+    private val chip: HudChipView = root.findViewById(R.id.hud_chip)
     private val banner: TextView = root.findViewById(R.id.hud_mode_banner)
     private val hideBanner = Runnable { banner.visibility = View.GONE }
     private var last = HudModel()
@@ -73,11 +75,12 @@ class Hud(private val root: View, mode: HudMode) {
 
     /** Drawing area of the drawn modes (null: the whole view). */
     fun setArea(area: RectF?) {
-        minimal.area = area
-        fighter.area = area
-        map.area = area
-        center.area = area
-        rec.area = area
+        for (v in listOf(classic, minimal, fighter, map, center, rec, alerts, chip)) v.area = area
+    }
+
+    /** Size of the drawn HUD against its area (HudCanvasView.hudScale). */
+    fun setScale(scale: Float) {
+        for (v in listOf(classic, minimal, fighter, map, center, rec, alerts, chip)) v.hudScale = scale
     }
 
     private fun announce(text: String) {
@@ -91,7 +94,10 @@ class Hud(private val root: View, mode: HudMode) {
         classic.visibility = if (mode == HudMode.CLASSIC) View.VISIBLE else View.GONE
         minimal.visibility = if (mode == HudMode.MINIMAL) View.VISIBLE else View.GONE
         fighter.visibility = if (mode == HudMode.FIGHTER) View.VISIBLE else View.GONE
+        rec.visibility = if (mode == HudMode.CLASSIC) View.GONE else View.VISIBLE
         map.visibility = if (mapShown) View.VISIBLE else View.GONE
+        minimal.mapShown = mapShown
+        alerts.topFraction = if (mode == HudMode.FIGHTER) FIGHTER_ALERTS_TOP else ALERTS_TOP
     }
 
     private var pending: HudModel? = null
@@ -114,49 +120,30 @@ class Hud(private val root: View, mode: HudMode) {
 
     fun render(m: HudModel) {
         if (m.photosTaken > last.photosTaken) announce("PHOTO")
+        val ev = m.exposure
+        if (ev != null && last.exposure != null && ev != last.exposure) chip.show(HudIcon.EXPOSURE, HudStyle.evText(ev))
         last = m
+        classic.model = m
         minimal.model = m
         fighter.model = m
         map.model = m
         center.model = m
         rec.model = m
-        text(R.id.hud_state, HudFormat.stateLine(m.connected, m.flyingState), warning = !m.connected)
-        text(R.id.hud_altitude, HudFormat.altitude(m.altitude))
-        text(R.id.hud_air_speed, HudFormat.airSpeed(m.airSpeed))
-        text(R.id.hud_ground_speed, HudFormat.groundSpeed(m.groundSpeed))
-        text(R.id.hud_battery, HudFormat.battery("BAT", m.battery), HudFormat.isLowBattery(m.battery))
-        text(R.id.hud_rc_battery, HudFormat.battery("RC", m.rcBattery), HudFormat.isLowBattery(m.rcBattery))
-        text(R.id.hud_link, HudFormat.link(m.rssi), HudFormat.isWeakLink(m.rssi))
-        text(R.id.hud_record, HudFormat.record(m.recordingSinceMs, System.currentTimeMillis(), m.storageFree),
-            m.recordingSinceMs != null || (m.storageFree ?: Long.MAX_VALUE) < HudFormat.LOW_STORAGE_BYTES)
-        text(R.id.hud_gps, HudFormat.gps(m.gpsFixed, m.satellites))
-        text(R.id.hud_wind, FlightEstimator.windText(m.estimate.windSpeed, m.estimate.windFrom))
-        text(R.id.hud_home_eta, FlightEstimator.homeText(m.estimate.homeSeconds, m.estimate.homeBattery, m.estimate.spare),
-            m.estimate.goHome || m.estimate.tooLow)
-        text(R.id.hud_camera, HudAlerts.camera(m.cameraTilt, m.cameraPan) ?: "")
         renderAlerts(m)
     }
 
     private fun renderAlerts(m: HudModel) {
-        // no video alert without a link: LINK LOST says it all
         val lines = ((if (m.connected) extraAlerts.values.toList() else emptyList()) + m.alerts).toMutableList()
         val fix = m.lastFix
         if (m.position == null && fix != null) {
             lines += HudAlerts.lastFix(fix, System.currentTimeMillis())
         }
-        val value = lines.joinToString("\n")
-        if (alerts.text.toString() != value) alerts.text = value
-        alerts.visibility = if (value.isEmpty()) View.GONE else View.VISIBLE
-    }
-
-    private fun text(id: Int, value: String, warning: Boolean = false) {
-        root.findViewById<TextView>(id)?.apply {
-            if (text != value) text = value
-            setTextColor(if (warning) HudCanvasView.WARNING_COLOR else HudCanvasView.HUD_COLOR)
-        }
+        alerts.lines = lines
     }
 
     private companion object {
         const val BANNER_MS = 2000L
+        const val ALERTS_TOP = 0.2f
+        const val FIGHTER_ALERTS_TOP = 0.62f
     }
 }
