@@ -1,0 +1,185 @@
+From: disco-flying-wing-fpv
+Subject: [PATCH] SkyController 2: one device per drone, not two
+
+The SkyController 2 reports the drone it connects to with
+DeviceState.ConnexionChanged, by name and model only. RCController made a
+uid for it, "SC:<name>:<model>". But its drone manager lists and connects
+drones by serial. So a drone connected from the list got two devices: one
+under its serial, stuck connecting, and one under the made-up uid,
+connected. Apps listed the same drone twice.
+
+ConnexionChanged now uses the uid of the drone last asked to connect when
+the name and model match, else the only known drone with that name and
+model, else the made-up uid as before. When it finds the serial, an old
+device under the made-up uid is forgotten on the phone only
+(DeviceController.forgetLocally): the controller is not asked to forget
+anything.
+---
+diff --git a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/ArsdkEngine.java b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/ArsdkEngine.java
+--- a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/ArsdkEngine.java
++++ b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/ArsdkEngine.java
+@@ -65,9 +65,11 @@ import com.parrot.drone.sdkcore.arsdk.backend.net.ArsdkWifiBackendController;
+ import com.parrot.drone.sdkcore.arsdk.command.ArsdkCommand;
+ 
+ import java.io.PrintWriter;
++import java.util.ArrayList;
+ import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.Iterator;
++import java.util.List;
+ import java.util.Map;
+ import java.util.Set;
+ import java.util.concurrent.Callable;
+@@ -327,6 +329,25 @@ public class ArsdkEngine extends EngineBase implements RcUsbAccessoryManager {
+         return mDeviceControllers.get(deviceUid);
+     }
+ 
++    /**
++     * Gets the uids of the known device controllers with the given model and name.
++     *
++     * @param model device model
++     * @param name  device name
++     *
++     * @return the matching uids, possibly none
++     */
++    @NonNull
++    final List<String> findDeviceUids(@NonNull DeviceModel model, @NonNull String name) {
++        List<String> uids = new ArrayList<>();
++        for (DeviceController<?> controller : mDeviceControllers.values()) {
++            if (controller.getDevice().getModel() == model && name.equals(controller.getDevice().getName())) {
++                uids.add(controller.getUid());
++            }
++        }
++        return uids;
++    }
++
+     /**
+      * Creates a device controller for a device.
+      *
+diff --git a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/ArsdkProxy.java b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/ArsdkProxy.java
+--- a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/ArsdkProxy.java
++++ b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/ArsdkProxy.java
+@@ -46,6 +46,7 @@ import java.io.PrintWriter;
+ import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.Iterator;
++import java.util.List;
+ import java.util.Map;
+ import java.util.Set;
+ 
+@@ -78,6 +79,10 @@ public class ArsdkProxy {
+     /** Devices artificially maintained as 'known' because of failed authentication failure. */
+     private final Set<DeviceController> mAuthFailedDevices;
+ 
++    /** Uid of the device last asked to connect through this proxy, {@code null} if none. */
++    @Nullable
++    private String mRequestedUid;
++
+     /**
+      * Constructor.
+      *
+@@ -124,11 +129,52 @@ public class ArsdkProxy {
+      */
+     public final boolean connectRemoteDevice(@NonNull String deviceUid, @NonNull DeviceModel model,
+                                              @NonNull String name, @Nullable String password) {
++        mRequestedUid = deviceUid;
+         DeviceController controller = mEngine.getOrCreateDeviceController(deviceUid, model, name);
+         controller.addDeviceProvider(mDeviceProvider);
+         return controller.connectDevice(mDeviceProvider, password, DeviceState.ConnectionStateCause.USER_REQUESTED);
+     }
+ 
++    /**
++     * Gets the uid of a proxied device that the proxy device reports by name and model only.
++     * <p>
++     * The SkyController 2 reports the drone it connects to by name and model, while its drone manager lists and
++     * connects drones by serial. Without this lookup the same drone gets two device controllers: one under its serial,
++     * stuck connecting, and one under the made-up {@code fallback} uid, connected.
++     * <p>
++     * Returns the device last asked to connect if it has this model and name. Otherwise the only other known device
++     * with this model and name. Otherwise {@code fallback}.
++     *
++     * @param model    model of the proxied device
++     * @param name     name of the proxied device
++     * @param fallback uid to use when no known device matches
++     *
++     * @return the uid of the proxied device
++     */
++    @NonNull
++    public final String remoteDeviceUid(@NonNull DeviceModel model, @NonNull String name, @NonNull String fallback) {
++        List<String> uids = mEngine.findDeviceUids(model, name);
++        uids.remove(fallback);
++        if (mRequestedUid != null && uids.contains(mRequestedUid)) {
++            return mRequestedUid;
++        }
++        return uids.size() == 1 ? uids.get(0) : fallback;
++    }
++
++    /**
++     * Forgets, on this phone only, a duplicate entry of a proxied device known under another uid.
++     * <p>
++     * Does nothing if no device has this uid, or if it is the active device.
++     *
++     * @param deviceUid uid of the duplicate entry
++     */
++    public final void forgetDuplicate(@NonNull String deviceUid) {
++        DeviceController controller = mEngine.getExistingDeviceController(deviceUid);
++        if (controller != null && controller != mActiveDevice) {
++            controller.forgetLocally();
++        }
++    }
++
+     /**
+      * Registers a new device provided by this proxy.
+      * <p>
+diff --git a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/devicecontroller/DeviceController.java b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/devicecontroller/DeviceController.java
+--- a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/devicecontroller/DeviceController.java
++++ b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/devicecontroller/DeviceController.java
+@@ -526,6 +526,31 @@ public abstract class DeviceController<D extends DeviceCore> {
+         }
+     }
+ 
++    /**
++     * Forgets the device on this phone only, when it is disconnected: clears its stored data and stops the
++     * controller, without asking its providers to forget it. For a duplicate entry of a device that is known under
++     * another uid.
++     *
++     * @return {@code true} if the device was forgotten, {@code false} if it is not disconnected
++     */
++    public final boolean forgetLocally() {
++        if (mConnectionState != ControllerConnectionState.DISCONNECTED) {
++            return false;
++        }
++        mDevice.getDeviceStateCore().updatePersisted(false).notifyUpdated();
++        for (DeviceComponentController controller : mComponentControllers) {
++            controller.onForgetting();
++        }
++        mDeviceDict.clear().commit();
++        for (DeviceProvider provider : new ArrayList<>(mDeviceProviders.values())) {
++            removeDeviceProvider(provider);
++        }
++        if (mState != State.STOPPED) {
++            stopSelf();
++        }
++        return true;
++    }
++
+     /**
+      * Gets currently active provider for this controller.
+      *
+diff --git a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/devicecontroller/RCController.java b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/devicecontroller/RCController.java
+--- a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/devicecontroller/RCController.java
++++ b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/devicecontroller/RCController.java
+@@ -238,7 +238,12 @@ public abstract class RCController extends ProxyDeviceController<RemoteControlCo
+         public void onConnexionChanged(@Nullable ArsdkFeatureSkyctrl.DevicestateConnexionchangedStatus status, String name, @DeviceModel.Id int modelId) {
+             if (status == null) return;
+ 
+-            final String serial = "SC:" + name + ":" + modelId;
++            final DeviceModel reported = DeviceModels.model(modelId);
++            final String fallback = "SC:" + name + ":" + modelId;
++            final String serial = reported == null ? fallback : mArsdkProxy.remoteDeviceUid(reported, name, fallback);
++            if (!serial.equals(fallback)) {
++                mArsdkProxy.forgetDuplicate(fallback);
++            }
+ 
+             switch (status) {
+                 case NOTCONNECTED:
