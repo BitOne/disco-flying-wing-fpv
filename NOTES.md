@@ -3905,6 +3905,51 @@ The pairing scenario caught that second case: DISCO-FAKE01, first joined
 by the controller (`SC:`), then connected from the list (serial), showed
 twice until the old device was forgotten. It passes now.
 
+### SDK patches as branches on forks (2026-12-14)
+
+To offer the patches upstream as pull requests, the four patched
+projects are forked under BitOne: groundsdk-android, arsdk-ng,
+libvideo-decode and libvideo-streaming. Each patch is one branch, based
+on the upstream master, with the patch's subject and text as the commit
+message. No pull request is open yet.
+
+- Most branches hold one commit. Two are stacked:
+  - `wifi-regulation-peripheral` sits on `rc-receiver-peripheral`.
+  - `hmd-faster-headset-view` sits on `stream-frame-count`.
+- The arsdk-ng patch had no header, so its message was written then.
+- libvideo-decode's master is newer than our pin. The decoder moved to
+  `mediacodec/src/`, and master already sets the real video size and
+  the `low-latency` key. The branch only adds what is still missing:
+  `priority` 0 and the two Qualcomm keys, when low delay is on. It is
+  not built or tested: our app still uses the pinned revision.
+- The build stays on the pinned upstream plus `patches/`. When a pull
+  request is merged, bump `sdk.lock.xml` and delete that patch.
+
+### Newer library versions upstream: not worth it now (2026-12-14)
+
+Twenty pinned projects are behind their repository's master. The
+Unified GroundSdk manifest pins these same old revisions on purpose: its
+latest commit (2026-06-12) still uses them. The newer commits are
+Parrot's own releases, PDrAW 2.0 then GroundSDK Tools 7.3 to 8.3
+(2019 to 2025), made for the Anafi drones.
+
+- The video chain moves together: pdraw, libvideo-decode,
+  libvideo-streaming, librtp, libsdp, libh264, libmp4,
+  libvideo-metadata. `pdraw.h` alone changes by about 2900 added and 800
+  removed lines. groundsdk-android's native stream code (sdkcore JNI)
+  is written for the old API, so it would need a port, and it would no
+  longer match what Unified GroundSdk tests.
+- What it would bring for the Disco is small: master already has
+  low-latency keys for Exynos decoders, and our patch covers Qualcomm.
+- libfutils, libpomp and ulog have many small fixes from 2019 to 2021,
+  mostly for other systems (Windows, Mingw, Linux drivers). None
+  matches a problem seen here.
+- olympe, ctypeslib, python-native and dragon_build are desktop or build
+  tools, not in the app.
+
+So the pins stay. If a real bug shows up in one of these libraries,
+look for its fix upstream and carry it as a patch.
+
 ### FreeFlight's pitot calibration
 
 From the decompiled FreeFlight Pro (`DroneCalibrationUiController`): one
