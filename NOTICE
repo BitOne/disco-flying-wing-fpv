@@ -20,6 +20,12 @@ Nederland via PDOK (CC BY 4.0), the USGS (public domain) and Sentinel-2
 cloudless 2016 by EOX IT Services GmbH (CC BY 4.0, contains modified
 Copernicus Sentinel data 2016), credited on the map.
 
+The simulator's Gazebo world (rig/sim/gazebo) is built from OpenStreetMap
+data around Maisonnay, France (rig/sim/gazebo/osm/maisonnay.json),
+(c) OpenStreetMap contributors, under the Open Database License. It uses
+Gazebo Fuel models by Open Robotics (CC BY 4.0) and ambientCG textures
+(CC0).
+
 "Parrot", "Disco", "SkyController" and "FreeFlight" are trademarks of
 Parrot Drones SAS. This project is not affiliated with or endorsed by
 Parrot.

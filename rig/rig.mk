@@ -220,9 +220,12 @@ GZ_IMAGE   := disco-fpv/gazebo:1
 # flightgear: SITL's flying-wing model, FlightGear's scenery for the camera;
 # gazebo: Gazebo's physics (ArduPilot's Zephyr) and 3D world (rig/sim/gazebo)
 SIM_ENGINE ?= flightgear
-# lat,lon,alt,heading: Kapiolani Park, Honolulu (Waikiki, Diamond Head),
-# in the Hawaii scenery bundled with FlightGear
-SIM_HOME   ?= 21.2665,-157.8205,3,60
+# lat,lon,alt,heading. FlightGear: Kapiolani Park, Honolulu (Waikiki,
+# Diamond Head), in the Hawaii scenery bundled with FlightGear. Gazebo: the
+# field by the Maisonnay radio mast (rig/sim/gazebo/osm), the world's origin.
+SIM_HOME_FG := 21.2665,-157.8205,3,60
+SIM_HOME_GZ := 46.19976,-0.05614,161,0
+SIM_HOME   ?= $(if $(filter gazebo,$(SIM_ENGINE)),$(SIM_HOME_GZ),$(SIM_HOME_FG))
 SIM_ARGS   ?= --auto-takeoff
 SIM_NAMES  := disco-fpv-sitl disco-fpv-fg disco-fpv-gz disco-fpv-gz-view disco-fpv-bridge
 SIM_SITL_ENV = $(if $(filter gazebo,$(SIM_ENGINE)),-e SITL_MODEL=JSON:127.0.0.1 \
@@ -256,7 +259,7 @@ rig/sim/bridge/node_modules: rig/sim/bridge/package.json
 
 .PHONY: sim-unit
 sim-unit: rig/sim/bridge/node_modules ## Type-check and unit-test the simulator bridge (in Docker)
-	docker run --rm -u $(UID):$(GID) -v "$(ROOT)/rig/sim/bridge":/b -w /b $(NODE_IMAGE) \
+	docker run --rm -u $(UID):$(GID) -v "$(ROOT)/rig/sim":/s -w /s/bridge $(NODE_IMAGE) \
 		sh -c 'node_modules/.bin/tsc --noEmit -p . && node --test test/*.test.ts'
 
 rig/disco-ftp/node_modules: rig/disco-ftp/package.json

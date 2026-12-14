@@ -26,21 +26,6 @@
           </pbr>
         </material>
       </visual>
-      <visual name="fields_lush_0">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_lush_0.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>1.00 1.00 1.00 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Grass001.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
       <visual name="fields_stubble_2">
         <cast_shadows>false</cast_shadows>
         <geometry><mesh><uri>model://disco_ground/meshes/fields_stubble_2.obj</uri></mesh></geometry>
@@ -56,11 +41,11 @@
           </pbr>
         </material>
       </visual>
-      <visual name="fields_ploughed_0">
+      <visual name="fields_ploughed_2">
         <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_ploughed_0.obj</uri></mesh></geometry>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_ploughed_2.obj</uri></mesh></geometry>
         <material>
-          <diffuse>1.00 1.00 1.00 1</diffuse>
+          <diffuse>0.95 0.90 0.72 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
           <pbr>
             <metal>
@@ -86,45 +71,15 @@
           </pbr>
         </material>
       </visual>
-      <visual name="fields_ploughed_2">
+      <visual name="fields_lush_1">
         <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_ploughed_2.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>0.95 0.90 0.72 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Ground048.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
-      <visual name="fields_mown_1">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_mown_1.obj</uri></mesh></geometry>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_lush_1.obj</uri></mesh></geometry>
         <material>
           <diffuse>0.82 0.86 0.74 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
           <pbr>
             <metal>
-              <albedo_map>/opt/disco-textures/Grass005.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
-      <visual name="fields_dry_1">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_dry_1.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>0.82 0.86 0.74 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
+              <albedo_map>/opt/disco-textures/Grass001.jpg</albedo_map>
               <metalness>0</metalness>
               <roughness>0.95</roughness>
             </metal>
@@ -146,36 +101,6 @@
           </pbr>
         </material>
       </visual>
-      <visual name="fields_lush_1">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_lush_1.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>0.82 0.86 0.74 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Grass001.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
-      <visual name="fields_dry_0">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_dry_0.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>1.00 1.00 1.00 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
       <visual name="fields_stubble_3">
         <cast_shadows>false</cast_shadows>
         <geometry><mesh><uri>model://disco_ground/meshes/fields_stubble_3.obj</uri></mesh></geometry>
@@ -191,45 +116,30 @@
           </pbr>
         </material>
       </visual>
-      <visual name="fields_dry_2">
+      <visual name="fields_mown_1">
         <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_dry_2.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>0.95 0.90 0.72 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
-      <visual name="fields_stubble_1">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_stubble_1.obj</uri></mesh></geometry>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_mown_1.obj</uri></mesh></geometry>
         <material>
           <diffuse>0.82 0.86 0.74 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
           <pbr>
             <metal>
-              <albedo_map>/opt/disco-textures/Ground109.jpg</albedo_map>
+              <albedo_map>/opt/disco-textures/Grass005.jpg</albedo_map>
               <metalness>0</metalness>
               <roughness>0.95</roughness>
             </metal>
           </pbr>
         </material>
       </visual>
-      <visual name="fields_dry_3">
+      <visual name="fields_ploughed_0">
         <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_dry_3.obj</uri></mesh></geometry>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_ploughed_0.obj</uri></mesh></geometry>
         <material>
-          <diffuse>0.74 0.80 0.72 1</diffuse>
+          <diffuse>1.00 1.00 1.00 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
           <pbr>
             <metal>
-              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
+              <albedo_map>/opt/disco-textures/Ground048.jpg</albedo_map>
               <metalness>0</metalness>
               <roughness>0.95</roughness>
             </metal>
@@ -251,41 +161,11 @@
           </pbr>
         </material>
       </visual>
-      <visual name="fields_stubble_0">
+      <visual name="fields_lush_0">
         <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_stubble_0.obj</uri></mesh></geometry>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_lush_0.obj</uri></mesh></geometry>
         <material>
           <diffuse>1.00 1.00 1.00 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Ground109.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
-      <visual name="fields_mown_0">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_mown_0.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>1.00 1.00 1.00 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Grass005.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
-      <visual name="fields_lush_3">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/fields_lush_3.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>0.74 0.80 0.72 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
           <pbr>
             <metal>
@@ -311,6 +191,36 @@
           </pbr>
         </material>
       </visual>
+      <visual name="fields_lush_3">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_lush_3.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>0.74 0.80 0.72 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Grass001.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="fields_mown_0">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_mown_0.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>1.00 1.00 1.00 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Grass005.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
       <visual name="fields_mown_2">
         <cast_shadows>false</cast_shadows>
         <geometry><mesh><uri>model://disco_ground/meshes/fields_mown_2.obj</uri></mesh></geometry>
@@ -326,9 +236,129 @@
           </pbr>
         </material>
       </visual>
-      <visual name="forests">
+      <visual name="fields_stubble_1">
         <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/forests.obj</uri></mesh></geometry>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_stubble_1.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>0.82 0.86 0.74 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Ground109.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="fields_stubble_0">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_stubble_0.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>1.00 1.00 1.00 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Ground109.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="fields_dry_3">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_dry_3.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>0.74 0.80 0.72 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="fields_dry_2">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_dry_2.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>0.95 0.90 0.72 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="fields_dry_0">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_dry_0.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>1.00 1.00 1.00 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="fields_dry_1">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/fields_dry_1.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>0.82 0.86 0.74 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="meadows">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/meadows.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>1.00 1.00 1.00 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Grass001.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="villages">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/villages.obj</uri></mesh></geometry>
+        <material>
+          <diffuse>0.86 0.84 0.78 1</diffuse>
+          <specular>0.05 0.05 0.05 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>/opt/disco-textures/Ground037.jpg</albedo_map>
+              <metalness>0</metalness>
+              <roughness>0.95</roughness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <visual name="woods">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/woods.obj</uri></mesh></geometry>
         <material>
           <diffuse>0.32 0.45 0.28 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
@@ -339,6 +369,16 @@
               <roughness>0.95</roughness>
             </metal>
           </pbr>
+        </material>
+      </visual>
+      <visual name="water">
+        <cast_shadows>false</cast_shadows>
+        <geometry><mesh><uri>model://disco_ground/meshes/water.obj</uri></mesh></geometry>
+        <material>
+          <ambient>0.10 0.16 0.20 1</ambient>
+          <diffuse>0.10 0.17 0.22 1</diffuse>
+          <specular>0.6 0.6 0.6 1</specular>
+          <pbr><metal><metalness>0.2</metalness><roughness>0.15</roughness></metal></pbr>
         </material>
       </visual>
       <visual name="strip">
@@ -365,9 +405,9 @@
           <specular>0.1 0.1 0.1 1</specular>
         </material>
       </visual>
-      <visual name="track">
+      <visual name="tracks">
         <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/track.obj</uri></mesh></geometry>
+        <geometry><mesh><uri>model://disco_ground/meshes/tracks.obj</uri></mesh></geometry>
         <material>
           <diffuse>1.00 1.00 1.00 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
@@ -380,9 +420,9 @@
           </pbr>
         </material>
       </visual>
-      <visual name="road">
+      <visual name="roads">
         <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/road.obj</uri></mesh></geometry>
+        <geometry><mesh><uri>model://disco_ground/meshes/roads.obj</uri></mesh></geometry>
         <material>
           <diffuse>1.00 1.00 1.00 1</diffuse>
           <specular>0.05 0.05 0.05 1</specular>
@@ -395,81 +435,13 @@
           </pbr>
         </material>
       </visual>
-      <visual name="forecourt">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/forecourt.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>1.00 1.00 1.00 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Gravel043.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
+      <visual name="buildings_walls">
+        <geometry><mesh><uri>model://disco_ground/meshes/buildings_walls.obj</uri></mesh></geometry>
+        <material><ambient>0.80 0.77 0.70 1</ambient><diffuse>0.80 0.77 0.70 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
       </visual>
-      <visual name="water">
-        <cast_shadows>false</cast_shadows>
-        <geometry><mesh><uri>model://disco_ground/meshes/water.obj</uri></mesh></geometry>
-        <material>
-          <ambient>0.10 0.16 0.20 1</ambient>
-          <diffuse>0.10 0.17 0.22 1</diffuse>
-          <specular>0.6 0.6 0.6 1</specular>
-          <pbr><metal><metalness>0.2</metalness><roughness>0.15</roughness></metal></pbr>
-        </material>
-      </visual>
-      <collision name="hill_0">
-        <geometry><mesh><uri>model://disco_ground/meshes/hill_0.obj</uri></mesh></geometry>
-      </collision>
-      <visual name="hill_0">
-        <geometry><mesh><uri>model://disco_ground/meshes/hill_0.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>0.9 0.95 0.85 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Grass004.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
-      <collision name="hill_1">
-        <geometry><mesh><uri>model://disco_ground/meshes/hill_1.obj</uri></mesh></geometry>
-      </collision>
-      <visual name="hill_1">
-        <geometry><mesh><uri>model://disco_ground/meshes/hill_1.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>0.9 0.95 0.85 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Grass004.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
-      </visual>
-      <collision name="hill_2">
-        <geometry><mesh><uri>model://disco_ground/meshes/hill_2.obj</uri></mesh></geometry>
-      </collision>
-      <visual name="hill_2">
-        <geometry><mesh><uri>model://disco_ground/meshes/hill_2.obj</uri></mesh></geometry>
-        <material>
-          <diffuse>0.9 0.95 0.85 1</diffuse>
-          <specular>0.05 0.05 0.05 1</specular>
-          <pbr>
-            <metal>
-              <albedo_map>/opt/disco-textures/Grass004.jpg</albedo_map>
-              <metalness>0</metalness>
-              <roughness>0.95</roughness>
-            </metal>
-          </pbr>
-        </material>
+      <visual name="buildings_roofs">
+        <geometry><mesh><uri>model://disco_ground/meshes/buildings_roofs.obj</uri></mesh></geometry>
+        <material><ambient>0.55 0.30 0.22 1</ambient><diffuse>0.55 0.30 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
       </visual>
     </link>
   </model>
