@@ -1,10 +1,16 @@
 # Headless Android emulator (x86_64, KVM) for end-to-end tests.
 #
+# Android draws on the host GPU when the container gets /dev/dri (see
+# rig/scripts/emu-start.sh): the guest's OpenGL ES runs on ANGLE over the
+# host's Vulkan (Mesa), with no X display. Ubuntu 24.04 for a Mesa recent
+# enough for Intel Lunar Lake. Without a GPU it falls back to SwiftShader.
+# Ubuntu's own user is removed: it takes UID 1000.
+#
 # Run with --device /dev/kvm and --network host: inside the emulator, 10.0.2.2
 # is the container's loopback, which with host networking is the host's, so
 # the app reaches the fake SkyController 2 running on the host.
 
-FROM ubuntu:22.04
+FROM ubuntu:24.04
 
 ARG DEBIAN_FRONTEND=noninteractive
 ARG UID=1000
@@ -17,7 +23,7 @@ ARG SYSTEM_IMAGE="system-images;android-35;google_apis;x86_64"
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl unzip openjdk-17-jdk-headless \
         libpulse0 libnss3 libxcomposite1 libxcursor1 libxdamage1 libxi6 \
-        libxrandr2 libxtst6 libasound2 libgl1 libegl1 libxkbfile1 \
+        libxrandr2 libxtst6 libasound2t64 libgl1 libegl1 mesa-vulkan-drivers libxkbfile1 \
         libdbus-1-3 libfontconfig1 libx11-xcb1 libxkbcommon0 \
         procps python3 \
     && rm -rf /var/lib/apt/lists/*
@@ -38,7 +44,7 @@ RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
 
 # User matching the host user. Access to /dev/kvm is given at run time with
 # --group-add <host kvm gid>.
-RUN groupadd -g ${GID} builder \
+RUN userdel -r ubuntu 2>/dev/null; groupadd -g ${GID} builder \
     && useradd -m -u ${UID} -g ${GID} -s /bin/bash builder
 USER builder
 

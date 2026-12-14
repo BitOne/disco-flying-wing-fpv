@@ -35,6 +35,9 @@ together, then recipes for the usual setups.
   camera.
 - **emulator** (`make emu`): a headless Android 15 phone. `make emu-usb`
   instead plugs the fake controller into it as a real USB accessory.
+  It draws on the PC's GPU when there is one (`/dev/dri`). Without
+  it, software drawing of the video takes about 6 cores and slows the
+  simulator below real time.
 - **e2e scenarios** (`tests/scenarios/*.yaml`, `make e2e`): drive the app
   on the emulator against the fake, with screenshots in `out/latest/`.
 
@@ -80,8 +83,13 @@ Open the flight view or the headset view in the app. To fly:
 - `make sim-stop` stops the simulator and resets the fake (flight model,
   crash flags). `make stop` stops everything.
 
-`make sim-world` regenerates the Gazebo world after changing
-`rig/sim/bridge/src/gazebo-world.ts`.
+The Gazebo world is a real place: the plain around the radio mast of
+Maisonnay (Deux-Sevres, France), from OpenStreetMap. The Disco starts on
+a mown strip 800 m north-west of the 330 m mast. `make sim-world`
+regenerates the world after changing `rig/sim/bridge/src/gazebo-world.ts`.
+The map data is in `rig/sim/gazebo/osm/maisonnay.json`. To download it
+again (or another place), run `node src/osm-fetch.ts <file> <lat> <lon>`
+in `rig/sim/bridge`.
 
 ## The app on your own phone
 
@@ -179,8 +187,10 @@ to a Disco:
   handle yet.
 
 On the phone side, the app can log every command too: Settings,
-Diagnosis, Log every command. Then "Save the log to a file" writes it,
-for example to Downloads. Turn it off once done.
+Diagnosis, check "Commands between the app, the controller and the
+Disco". The other boxes add the frame rates, the app's own events, and
+the Parrot SDK and Android messages. Then "Save the log to a file"
+writes it, for example to Downloads. Uncheck everything once done.
 
 ## Measurements and other tools
 

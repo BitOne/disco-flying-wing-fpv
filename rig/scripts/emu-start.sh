@@ -3,12 +3,26 @@
 # Usage: rig/scripts/emu-start.sh <image> <container-name> <out-dir>
 # EMU_MODE_ARGS replaces -read-only, e.g. "-writable-system" for the USB
 # accessory mode (rig/scripts/emu-usb-setup.sh).
+# Android draws on the host GPU (ANGLE over Vulkan) when there is one:
+# SwiftShader draws every video frame on the CPU and took 6 cores, enough
+# to slow the simulator below real time. EMU_GPU=swiftshader_indirect
+# forces software rendering.
 set -euo pipefail
 IMAGE=$1; NAME=$2; OUT=$3
 BOOT_TIMEOUT=${BOOT_TIMEOUT:-300}
 KVM_GID=$(stat -c %g /dev/kvm)
 
 MODE=${EMU_MODE_ARGS:--read-only}
+
+EMU_GPU=${EMU_GPU:-$( [ -e /dev/dri/renderD128 ] && echo host || echo swiftshader_indirect )}
+GPU_ARGS=()
+GPU_EMU_ARGS=(-gpu "$EMU_GPU")
+if [ "$EMU_GPU" = host ]; then
+    for dev in /dev/dri/card* /dev/dri/renderD*; do
+        [ -e "$dev" ] && GPU_ARGS+=(--device "$dev" --group-add "$(stat -c %g "$dev")")
+    done
+    GPU_EMU_ARGS+=(-feature GuestAngle,VulkanNativeSwapchain)
+fi
 
 mkdir -p "$OUT"
 # an emulator left in the other mode is restarted: a USB-mode one keeps its
@@ -24,11 +38,11 @@ if docker ps --format '{{.Names}}' | grep -qx "$NAME"; then
 else
     docker rm -f "$NAME" >/dev/null 2>&1 || true
     docker run -d --name "$NAME" --network host --label "disco-fpv.emu-mode=$MODE" \
-        --device /dev/kvm --group-add "$KVM_GID" \
+        --device /dev/kvm --group-add "$KVM_GID" "${GPU_ARGS[@]}" \
         -v "$OUT":/out \
         "$IMAGE" \
         emulator -avd disco-test -no-window -no-audio -no-boot-anim \
-            -gpu "${EMU_GPU:-swiftshader_indirect}" -no-snapshot -accel on $MODE \
+            "${GPU_EMU_ARGS[@]}" -no-snapshot -accel on $MODE \
             -ports 5554,5555 >/dev/null
     echo "started emulator container $NAME"
 fi

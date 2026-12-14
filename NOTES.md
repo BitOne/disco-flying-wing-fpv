@@ -2586,6 +2586,124 @@ Classic HUD: WIND and HOME lines. The headset keeps only HOME (and
 LINK), to stay readable. Bench and flight to check: the drain at cruise
 versus climbing, and the pitot's airspeed against the GPS on a calm day.
 
+### Not losing the Disco: wind and battery warnings (2026-12-13)
+
+The 2000 m distance limit is Parrot's default (`default-dragon.conf`), not
+set by the app. In calm air 2 km home takes about 3 minutes at 12 m/s.
+A headwind changes that: 6 m/s doubles it, 9 m/s makes it about 11
+minutes, 12 m/s or more and the Disco cannot get back. The Disco's own
+return at 10 % battery does not look at the wind or the distance.
+
+Added to the estimate:
+- spare battery = battery left minus what home needs, on the HOME line:
+  "HOME 3 min, needs 14 %, spare 18 %";
+- BATTERY: GO HOME within 10 % of what home needs, BATTERY: TOO LOW TO GET
+  HOME under it;
+- STRONG WIND when the wind reaches half the cruise airspeed (not repeated
+  when the Disco sends its own STRONG_WIND alarm);
+- WIND: CANNOT GET HOME when the headwind leaves less than 3 m/s over the
+  ground on the way home, beyond 150 m from home.
+
+These warnings come right after RETURN HOME in the list. The phone
+vibrates and beeps (alarm volume) when one appears, then every 20 s while
+one stays (`WarningAlarm`). Settings, Way home: the warnings and the
+vibration and beep can each be turned off. The Wefly Finder 2 tracker
+needs nothing from the app.
+
+### The map, a square over any HUD mode
+
+The map is no longer a HUD mode: the modes are classic, minimal and
+fighter. The map button shows the moving map in a small square at the
+bottom right (42 % of the HUD area's height), over the current mode, in
+the flight view and in the headset. The ring's size is in its top left
+corner, the heading in its top right, the distance home in its bottom
+left. With the GPS lost it shows a cross on the last fix, and the HUD's
+LAST FIX line gives the coordinates. A saved MAP mode reads as classic.
+
+### Two Discos with one name on the main screen
+
+The phone keeps every Disco it has seen (GroundSdk's device store). On
+the real phone the main screen showed DISCO-007377 twice, so GroundSdk
+holds two entries with that name and different uids. Why is not known
+yet: the main screen logs each Disco's uid (`Main` tag, "drones: ..."),
+so an exported diagnosis log will tell. When two known Discos share a
+name, each line now ends with the end of its serial
+(`DISCO-007377 (serial ...A8569F)`), and a long press on the drone card
+lists the Discos that are not connected: a tap forgets one
+(`GroundSdk.forgetDrone`). `DeviceLabels` is unit-tested.
+
+### The simulator flies over a real place: Maisonnay (2026-12-13)
+
+The Gazebo world is now the plain around the TDF radio mast of Maisonnay
+(Deux-Sevres, France): flat open fields, villages, woods and a 330 m
+guyed mast, close to the "countryside town with an antenna" scene.
+
+- Data: an OpenStreetMap extract of a 7 km square, from the Overpass API
+  (`rig/sim/bridge/src/osm-fetch.ts`, committed as
+  `rig/sim/gazebo/osm/maisonnay.json`, 780 kB, ODbL with attribution in
+  `NOTICE` and the folder's README). Buildings under 40 m² are left out
+  of the file. The public Overpass servers are often busy: the script
+  tries three and waits between rounds.
+- Origin: an open field 800 m north-west of the mast (46.19976,
+  -0.05614), ground at 161 m (IGN RGE ALTI). `SIM_HOME` follows the
+  engine: Gazebo starts there, FlightGear stays at Honolulu (its bundled
+  scenery). A farm track crosses 97 m south of the origin, so the mown
+  strip runs from 60 m south to 320 m north.
+- Ground: OSM woods, meadows, villages and ponds as textured layers,
+  roads and tracks as quads along their lines, crop fields in a turned
+  grid on the open farmland (OSM has the roads, not the field edges).
+  OSM polygons can be concave, so layers are cut by ear clipping.
+- Buildings: the area has 2023. Only the main ones are kept: 41 within
+  1 km of the field and of 100 m² or more get the old Fuel houses, the
+  model and size (100 to 200 %) closest to the real footprint, turned
+  along its longest wall. The houses' real sizes at scale 1, from their
+  node transforms: House 1 11.0 by 8.6 m, House 2 8.5 by 6.5 m, House 3
+  8.8 by 5.8 m. Long or big buildings near the field and those of
+  300 m² or more up to 3.5 km become 230 plain blocks in one walls mesh
+  and one roofs mesh.
+- The mast: 330 m, eleven red and white sections, three levels of guy
+  wires (visuals only).
+- Trees: along wood edges and OSM hedges within 1.5 km: 204.
+
+Cost: the blocks first had collision, as one mesh over the whole area
+and then as one box each in the ground's link. Both halved the
+real-time factor: Gazebo tests them at every 1 ms step. They have no
+collision now. With 439 trees the world cost 3.44 CPU seconds per
+simulated second against 3.04 for the old world, measured back to back
+with the emulator using 6.5 cores. With 204 trees it costs 2.75. Under
+that load neither world kept up (real-time factor 0.2 to 0.5) and the
+hand launch failed in both: the Disco slid along the strip. The
+`app-camera-tilt` scenario leaves the fake's camera at 80 degrees up,
+and the bridge keeps sending it: the Gazebo camera then sees only sky.
+
+### The emulator slowed the simulator: Android now draws on the GPU (2026-12-14)
+
+Gazebo runs ArduPilot in lock step: each 1 ms physics step waits for
+ArduPilot's answer, so any lack of CPU shows as a real-time factor
+below 1. Tests over 100 s of the auto take-off, real-time factor:
+
+- Maisonnay world, emulator showing the sim video with SwiftShader: 0.56.
+- Same, Gazebo camera at 1 frame per second: 0.34. The camera is not the cause.
+- Old world (last commit), same load: 0.34. The world is not the cause.
+- Maisonnay world, emulator paused: 0.94 (0.9 to 1.05). The take-off
+  worked: climb to 50 m, then circling.
+
+The emulator took 6 cores as soon as the app showed the video: its
+SwiftShader GPU draws the 2400x1080 screen on the CPU, 30 times a second.
+The fix is the host GPU. `-gpu host` alone wants an X display with
+OpenGL ("Failed to open display"). VirtualGL over Xvfb got further but
+the emulator found no GLES 2 config. What works: `-gpu host -feature
+GuestAngle,VulkanNativeSwapchain`, where Android's OpenGL ES runs on
+ANGLE over the host's Vulkan, with no X display. The image needed
+Ubuntu 24.04: its Mesa 23.2 on 22.04 predates Lunar Lake, and Vulkan
+found no driver. With `mesa-vulkan-drivers` and `/dev/dri` passed in,
+SurfaceFlinger reports "ANGLE (Intel, Vulkan 1.3.0 (Intel(R) Graphics
+(LNL)))". The emulator then uses 1.2 cores with the video on screen and
+the simulator runs at a real-time factor of about 1.0 (0.63 to 1.73,
+mean 0.93 with the first sample taken before the start). Boot: 38 s.
+`rig/scripts/emu-start.sh` picks the GPU when `/dev/dri/renderD128`
+exists; `EMU_GPU=swiftshader_indirect` forces software rendering.
+
 ### Flight plans (T9.8)
 
 - The app writes the plan with GroundSdk's MavlinkFiles ("QGC WPL 120").
@@ -3659,6 +3777,12 @@ App 0.4.3, after the bench:
   and the flights list shows it next to the date. Flights recorded before
   show "Disco not recorded". The three flights on the phone come from
   before this change, so their Disco is not known.
+- Settings, Diagnosis: one check box per kind of log line instead of
+  "Log every command": the commands, the frame rates (headset, every
+  5 s), the app's events, and the Parrot SDK and Android messages. The
+  log runs while at least one box is checked. Each box sets a tag in the
+  logcat filter (`LogKind.filter`); the others are silenced. The old
+  "Log every command: on" becomes all four boxes checked.
 - The HUD's free storage read "SD 29.4 GB", but the Disco has no SD
   card: it records to internal storage. It now reads "MEM 29.4 GB".
 - Settings, SkyController 2: the controller's firmware, hardware and
