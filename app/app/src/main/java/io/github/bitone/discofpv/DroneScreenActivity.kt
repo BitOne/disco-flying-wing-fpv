@@ -112,7 +112,12 @@ abstract class DroneScreenActivity : Activity() {
             h.setTiles(layer)
         }
         val store = if (settings.rememberLastFix) LastFixStore(this) else null
-        HudBinder(groundSdk, drone, store) { h.submit(it) }.bind()
+        val alarm = if (settings.wayHomeWarnings && settings.wayHomeAlarm) WarningAlarm(this) else null
+        warningAlarm = alarm
+        HudBinder(groundSdk, drone, store, settings.wayHomeWarnings) {
+            h.submit(it)
+            alarm?.update(it.alerts, System.currentTimeMillis())
+        }.bind()
         hudButton = HudButton(
             groundSdk, settings.mapButton, onCycle = { cycleHud() },
             onMap = { pressed ->
@@ -125,6 +130,7 @@ abstract class DroneScreenActivity : Activity() {
     }
 
     private var refusedShown: String? = null
+    private var warningAlarm: WarningAlarm? = null
 
     /**
      * The buttons the app could not take, for [REFUSED_MS] when the screen
@@ -179,6 +185,7 @@ abstract class DroneScreenActivity : Activity() {
 
     override fun onDestroy() {
         tileLayer?.close()
+        warningAlarm?.release()
         super.onDestroy()
     }
 

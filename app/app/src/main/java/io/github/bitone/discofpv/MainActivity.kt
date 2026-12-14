@@ -108,7 +108,8 @@ class MainActivity : Activity() {
         }
 
         groundSdk = ManagedGroundSdk.obtainSession(this)
-        CommandLog.apply(this, AppSettings.load(this).logCommands)
+        (droneStatus.parent as View).setOnLongClickListener { forgetDialog(); true }
+        CommandLog.apply(this, AppSettings.load(this).logKinds)
         groundSdk.getRemoteControlList({ true }) { list ->
             val rcs = list.orEmpty()
             rcStatus.text = describe(rcs.map { Device(it.name, it.model.toString(), it.state) })
@@ -119,7 +120,10 @@ class MainActivity : Activity() {
         groundSdk.getDroneList({ true }) { list ->
             val drones = list.orEmpty()
             Log.i(TAG, "drones: " + drones.joinToString { "${it.uid} ${it.name} ${it.state.connectionState}" })
-            droneStatus.text = describe(drones.map { Device(it.name, it.model.toString(), it.state) })
+            knownDrones = drones.map { KnownDrone(it.uid, DeviceLabels.label(it.name, it.uid, drones.map { d -> d.name }), it.state.connectionState) }
+            droneStatus.text = describe(drones.map {
+                Device(DeviceLabels.label(it.name, it.uid, drones.map { d -> d.name }), it.model.toString(), it.state)
+            })
             dot(droneDot, drones.map { it.state.connectionState })
             connectedDroneUid = drones.firstOrNull {
                 it.state.connectionState == DeviceState.ConnectionState.CONNECTED
@@ -135,13 +139,27 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        CommandLog.apply(this, AppSettings.load(this).logCommands)
+        CommandLog.apply(this, AppSettings.load(this).logKinds)
     }
 
     override fun onDestroy() {
         guard.close()
         recorder.close()
         super.onDestroy()
+    }
+
+    /** Lets the pilot forget a Disco the phone knows but that is not connected (an old one, the PC's fake). */
+    private fun forgetDialog() {
+        val idle = knownDrones.filter { it.state == DeviceState.ConnectionState.DISCONNECTED }
+        if (idle.isEmpty()) {
+            android.widget.Toast.makeText(this, R.string.forget_drone_none, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.forget_drone_title)
+            .setItems(idle.map { it.label }.toTypedArray()) { _, i -> groundSdk.forgetDrone(idle[i].uid) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /** What to do next, from what is connected. */
@@ -167,6 +185,10 @@ class MainActivity : Activity() {
     }
 
     private data class Device(val name: String, val model: String, val state: DeviceState)
+
+    private data class KnownDrone(val uid: String, val label: String, val state: DeviceState.ConnectionState)
+
+    private var knownDrones: List<KnownDrone> = emptyList()
 
     private fun describe(devices: List<Device>): String =
         if (devices.isEmpty()) {

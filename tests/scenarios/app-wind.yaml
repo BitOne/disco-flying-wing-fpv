@@ -4,7 +4,9 @@ description: >
   at 12 m/s air speed while the GPS shows it drifting east at 5 m/s: the
   HUD shows a 5 m/s wind from the west, and the time to get home (2 km
   south, wind across). The battery needed shows once the drain is measured
-  (a minute of flight, unit-tested in FlightEstimatorTest) (T9.7).
+  (a minute of flight, unit-tested in FlightEstimatorTest) (T9.7). Then a
+  10 m/s wind from the south, home south: STRONG WIND and WIND: CANNOT GET
+  HOME; with the way home warnings off in the settings, neither shows.
 app:
   package: io.github.bitone.discofpv
   activity: .MainActivity
@@ -19,4 +21,22 @@ steps:
   - expect_texts: ["WIND 5 m/s from W", "HOME 3 min"]
     timeout: 20000
   - screenshot: wind
+  - send: [speed 22 0 0]
+  - expect_texts: ["WIND: CANNOT GET HOME", "STRONG WIND"]
+    timeout: 90000
+  - screenshot: wind-blocks-home
+  - back
+  - tap_text: Settings
+  - tap_text: "Wind and battery warnings: on"
+  - expect_texts: ["Wind and battery warnings: off"]
+  - back
+  - tap_text: Flight view
+  - expect_texts: ["WIND 10 m/s from S"]
+    timeout: 90000
+  - wait: 3000
+  - expect_gone: ["CANNOT GET HOME", "STRONG WIND"]
+  - back
+  - tap_text: Settings
+  - tap_text: "Wind and battery warnings: off"
+  - back
   - send: [flying_state landed, speed 0 0 0, airspeed 0]

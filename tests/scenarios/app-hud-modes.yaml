@@ -29,10 +29,14 @@ steps:
   - expect_texts: ["HUD FIGHTER, SPD 12, ALT 50, BAT 64 %"]
   - expect_image: { region: [0.25, 0.3, 0.75, 0.7], min_contrast: 30 }
   - screenshot: fighter
+  # the map square over this mode, as over any other
+  - send: [button rear_right]
+  - expect_texts: ["HUD FIGHTER", "MAP, HOME 3"]
+  - expect_image: { region: [0.62, 0.5, 0.98, 0.98], min_contrast: 30 }
+  - screenshot: fighter-map
+  - send: [button rear_right]
+  - expect_gone: ["MAP, HOME"]
   - tap: [0.5, 0.5] # on the phone, a tap cycles too
-  - expect_texts: ["HUD MAP, HOME 3"]
-  - screenshot: map
-  - tap: [0.5, 0.5]
   - expect_texts: [CIRCLING, ALT 50.0 m]
   - send: [button settings]
   - expect_texts: ["HUD MINIMAL"]

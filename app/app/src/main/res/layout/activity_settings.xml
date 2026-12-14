@@ -40,6 +40,15 @@
 
         <TextView
             style="@style/Section"
+            android:text="@string/section_way_home" />
+        <Button android:id="@+id/setting_way_home_warnings" style="@style/SettingRow" />
+        <TextView
+            style="@style/SettingNote"
+            android:text="@string/setting_way_home_note" />
+        <Button android:id="@+id/setting_way_home_alarm" style="@style/SettingRow" />
+
+        <TextView
+            style="@style/Section"
             android:text="@string/section_last_position" />
         <Button android:id="@+id/setting_last_fix" style="@style/SettingRow" />
 
@@ -58,6 +67,9 @@
             style="@style/Section"
             android:text="@string/section_wifi" />
         <Button android:id="@+id/setting_forget_wifi" style="@style/SettingRow" />
+        <TextView
+            style="@style/SettingNote"
+            android:text="@string/forget_wifi_note" />
 
         <TextView
             style="@style/Section"
@@ -73,10 +85,25 @@
         <TextView
             style="@style/Section"
             android:text="@string/section_diagnosis" />
-        <Button android:id="@+id/setting_log_commands" style="@style/SettingRow" />
         <TextView
             style="@style/SettingNote"
-            android:text="@string/setting_log_commands_note" />
+            android:text="@string/setting_log_note" />
+        <CheckBox
+            android:id="@+id/setting_log_commands"
+            style="@style/SettingCheck"
+            android:text="@string/setting_log_commands" />
+        <CheckBox
+            android:id="@+id/setting_log_frame_rate"
+            style="@style/SettingCheck"
+            android:text="@string/setting_log_frame_rate" />
+        <CheckBox
+            android:id="@+id/setting_log_app"
+            style="@style/SettingCheck"
+            android:text="@string/setting_log_app" />
+        <CheckBox
+            android:id="@+id/setting_log_system"
+            style="@style/SettingCheck"
+            android:text="@string/setting_log_system" />
         <Button android:id="@+id/setting_save_log" style="@style/SettingRow" />
         <Button
             android:id="@+id/setting_clear_log"

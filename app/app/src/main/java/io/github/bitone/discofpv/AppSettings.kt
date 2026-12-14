@@ -17,8 +17,11 @@ import android.content.Context
  *   under its trail (the last one a Mapsforge map file, for no network);
  * - [headTracking]: in the headset, the head points the (digital) camera;
  *   [recenterButton] brings the centred view back in front of the eyes;
- * - [logCommands]: every command with the controller and the Disco written
- *   to a file ([CommandLog]), for diagnosis.
+ * - [wayHomeWarnings]: the wind and battery warnings for the way home
+ *   (FlightEstimator); [wayHomeAlarm]: the phone vibrates and beeps with
+ *   them (WarningAlarm);
+ * - [logKinds]: the kinds of lines written to the diagnosis log
+ *   ([CommandLog]); none, no log.
  */
 data class AppSettings(
     val mapButton: MapButton = MapButton.REAR_RIGHT,
@@ -30,7 +33,9 @@ data class AppSettings(
     val offlineMapUri: String = "",
     val headTracking: Boolean = true,
     val recenterButton: MapButton = MapButton.REAR_LEFT,
-    val logCommands: Boolean = false,
+    val logKinds: Set<LogKind> = emptySet(),
+    val wayHomeWarnings: Boolean = true,
+    val wayHomeAlarm: Boolean = true,
 ) {
     /** Map backgrounds. */
     enum class MapTiles(val label: String) {
@@ -88,7 +93,11 @@ data class AppSettings(
                 headTracking = p.getBoolean("head_tracking", true),
                 recenterButton = MapButton.entries.firstOrNull { it.name == p.getString("recenter_button", null) }
                     ?: MapButton.REAR_LEFT,
-                logCommands = p.getBoolean("log_commands", false),
+                logKinds = p.getStringSet("log_kinds", null)
+                    ?.mapNotNull { n -> LogKind.entries.firstOrNull { it.name == n } }?.toSet()
+                    ?: if (p.getBoolean("log_commands", false)) LogKind.entries.toSet() else emptySet(),
+                wayHomeWarnings = p.getBoolean("way_home_warnings", true),
+                wayHomeAlarm = p.getBoolean("way_home_alarm", true),
             )
         }
 
@@ -103,7 +112,9 @@ data class AppSettings(
                 .putString("offline_map_uri", s.offlineMapUri)
                 .putBoolean("head_tracking", s.headTracking)
                 .putString("recenter_button", s.recenterButton.name)
-                .putBoolean("log_commands", s.logCommands)
+                .putStringSet("log_kinds", s.logKinds.map { it.name }.toSet())
+                .putBoolean("way_home_warnings", s.wayHomeWarnings)
+                .putBoolean("way_home_alarm", s.wayHomeAlarm)
                 .apply()
         }
     }

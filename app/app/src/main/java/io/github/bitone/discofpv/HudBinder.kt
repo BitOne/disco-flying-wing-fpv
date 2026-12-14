@@ -36,6 +36,7 @@ class HudBinder(
     private val groundSdk: GroundSdk,
     private val drone: Drone,
     private val lastFixStore: LastFixStore? = null,
+    private val wayHomeWarnings: Boolean = true,
     private val onModel: (HudModel) -> Unit,
 ) {
     private var model = HudModel(lastFix = lastFixStore?.load())
@@ -58,7 +59,10 @@ class HudBinder(
         alertInputs = alertInputs.copy(
             connected = model.connected,
             gpsLost = hadFix && model.gpsFixed == false,
-            goHome = estimate.goHome,
+            goHome = wayHomeWarnings && estimate.goHome,
+            batteryTooLow = wayHomeWarnings && estimate.tooLow,
+            strongWind = wayHomeWarnings && estimate.strongWind,
+            windBlocksHome = wayHomeWarnings && estimate.windBlocksHome,
         )
         model = model.copy(alerts = HudAlerts.of(alertInputs))
         onModel(model)

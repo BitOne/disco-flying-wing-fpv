@@ -17,10 +17,7 @@ enum class HudMode {
     MINIMAL,
 
     /** Jet fighter style: artificial horizon, speed and altitude tapes. */
-    FIGHTER,
-
-    /** Moving map: trail, home, last fix. */
-    MAP;
+    FIGHTER;
 
     fun next(): HudMode = entries[(ordinal + 1) % entries.size]
 

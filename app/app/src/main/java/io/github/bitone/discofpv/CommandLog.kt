@@ -11,10 +11,11 @@ import java.io.File
 import java.io.OutputStream
 
 /**
- * Every ARSDK command between the app and the controller (and the Disco
- * behind it), for diagnosis (Settings). GroundSdk formats each command in
+ * The diagnosis log (Settings, Diagnosis): the kinds of lines picked there
+ * ([LogKind]), such as every ARSDK command between the app and the
+ * controller (and the Disco behind it). GroundSdk formats each command in
  * its native log (tag [TAG], debug level); a logcat process of the app
- * writes those lines, and the app's own at info level, to rotating files.
+ * writes the picked lines to rotating files.
  */
 object CommandLog {
 
@@ -28,6 +29,7 @@ object CommandLog {
     private const val FILE_KB = 4096
 
     private var process: Process? = null
+    private var running: List<String> = emptyList()
 
     /**
      * Lets the command logger's debug lines through. Read by the native
@@ -49,22 +51,25 @@ object CommandLog {
         names(file(context).path).map(::File).filter { it.exists() }
 
     /**
-     * Starts or stops the log. GroundSdk must be running: its engine turns
-     * the command log off when it starts.
+     * Starts, changes or stops the log to keep the lines of [kinds] (none:
+     * stopped). GroundSdk must be running: its engine turns the command log
+     * off when it starts.
      */
     @Synchronized
-    fun apply(context: Context, on: Boolean) {
-        ArsdkCore.setCommandLogLevel(if (on) ArsdkCommand.LOG_LEVEL_ALL else ArsdkCommand.LOG_LEVEL_NONE)
-        if (on && process == null) {
-            process = runCatching {
-                ProcessBuilder("logcat", "-v", "threadtime", "-f", file(context).path,
-                    "-r", FILE_KB.toString(), "-n", ROTATED.toString(), "*:I", "$TAG:D")
-                    .redirectErrorStream(true).start()
-            }.getOrNull()
-        } else if (!on) {
-            process?.destroy()
-            process = null
-        }
+    fun apply(context: Context, kinds: Set<LogKind>) {
+        ArsdkCore.setCommandLogLevel(
+            if (LogKind.COMMANDS in kinds) ArsdkCommand.LOG_LEVEL_ALL else ArsdkCommand.LOG_LEVEL_NONE)
+        val filter = LogKind.filter(kinds)
+        if (filter == running) return
+        process?.destroy()
+        process = null
+        running = filter
+        if (filter.isEmpty()) return
+        process = runCatching {
+            ProcessBuilder(listOf("logcat", "-v", "threadtime", "-f", file(context).path,
+                "-r", FILE_KB.toString(), "-n", ROTATED.toString()) + filter)
+                .redirectErrorStream(true).start()
+        }.getOrNull()
     }
 
     /** Writes the whole log, oldest first, to [out]; false if there is none. */

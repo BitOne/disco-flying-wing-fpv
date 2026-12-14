@@ -37,6 +37,8 @@ class SettingsActivity : Activity() {
         row(R.id.setting_hud_size) { it.nextHudPercent() }
         row(R.id.setting_head_tracking) { it.copy(headTracking = !it.headTracking) }
         row(R.id.setting_recenter_button) { it.copy(recenterButton = it.recenterButton.next()) }
+        row(R.id.setting_way_home_warnings) { it.copy(wayHomeWarnings = !it.wayHomeWarnings) }
+        row(R.id.setting_way_home_alarm) { it.copy(wayHomeAlarm = !it.wayHomeAlarm) }
         findViewById<Button>(R.id.setting_map).setOnClickListener {
             startActivity(Intent(this, MapActivity::class.java))
         }
@@ -44,18 +46,21 @@ class SettingsActivity : Activity() {
             LastFixStore(this).clear()
             findViewById<TextView>(R.id.setting_last_fix_value).text = getString(R.string.last_fix_none)
         }
-        findViewById<Button>(R.id.setting_log_commands).setOnClickListener {
-            settings = settings.copy(logCommands = !settings.logCommands)
-            AppSettings.save(this, settings)
-            CommandLog.apply(this, settings.logCommands)
-            refresh()
+        for ((id, kind) in LOG_BOXES) {
+            findViewById<android.widget.CheckBox>(id).setOnClickListener { box ->
+                val on = (box as android.widget.CheckBox).isChecked
+                settings = settings.copy(logKinds = if (on) settings.logKinds + kind else settings.logKinds - kind)
+                AppSettings.save(this, settings)
+                CommandLog.apply(this, settings.logKinds)
+                refresh()
+            }
         }
         findViewById<Button>(R.id.setting_save_log).setOnClickListener {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "text/plain"
-                putExtra(Intent.EXTRA_TITLE, "disco-fpv-commands-" +
+                putExtra(Intent.EXTRA_TITLE, "disco-fpv-log-" +
                     java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date()) + ".txt")
                 if (android.os.Build.VERSION.SDK_INT >= 26) {
                     putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
@@ -161,6 +166,12 @@ class SettingsActivity : Activity() {
 
     private companion object {
         const val SAVE_LOG = 1
+        val LOG_BOXES = listOf(
+            R.id.setting_log_commands to LogKind.COMMANDS,
+            R.id.setting_log_frame_rate to LogKind.FRAME_RATE,
+            R.id.setting_log_app to LogKind.APP,
+            R.id.setting_log_system to LogKind.SYSTEM,
+        )
     }
 
     private fun row(id: Int, change: (AppSettings) -> AppSettings) {
@@ -184,8 +195,13 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.setting_recenter_button).text =
             getString(R.string.setting_recenter_button, s.recenterButton.label)
         findViewById<Button>(R.id.setting_map).text = getString(R.string.setting_map, s.mapTiles.label)
-        findViewById<Button>(R.id.setting_log_commands).text =
-            getString(R.string.setting_log_commands, getString(if (s.logCommands) R.string.on else R.string.off))
+        findViewById<Button>(R.id.setting_way_home_warnings).text =
+            getString(R.string.setting_way_home_warnings, getString(if (s.wayHomeWarnings) R.string.on else R.string.off))
+        findViewById<Button>(R.id.setting_way_home_alarm).apply {
+            text = getString(R.string.setting_way_home_alarm, getString(if (s.wayHomeAlarm) R.string.on else R.string.off))
+            isEnabled = s.wayHomeWarnings
+        }
+        for ((id, kind) in LOG_BOXES) findViewById<android.widget.CheckBox>(id).isChecked = kind in s.logKinds
         val kb = CommandLog.files(this).sumOf { it.length() } / 1024
         findViewById<Button>(R.id.setting_save_log).apply {
             text = getString(R.string.setting_save_log, kb)

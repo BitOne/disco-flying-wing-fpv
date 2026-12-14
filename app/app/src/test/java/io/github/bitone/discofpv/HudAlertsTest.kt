@@ -75,4 +75,17 @@ class HudAlertsTest {
         assertEquals(listOf("RETURN HOME"), HudAlerts.of(HudAlerts.Inputs(connected = true, returnHome = "USER_REQUESTED")))
         assertEquals(listOf("RETURN HOME: LOW BATTERY"), HudAlerts.of(HudAlerts.Inputs(connected = true, returnHome = "POWER_LOW")))
     }
+
+    @Test
+    fun theWayHomeWarningsComeAfterReturnHome() {
+        val out = HudAlerts.of(HudAlerts.Inputs(connected = true, returnHome = "USER_REQUESTED",
+            windBlocksHome = true, batteryTooLow = true, strongWind = true, pitotCalibrated = false))
+        assertEquals(listOf("RETURN HOME", "WIND: CANNOT GET HOME", "BATTERY: TOO LOW TO GET HOME", "STRONG WIND", "PITOT"), out)
+    }
+
+    @Test
+    fun theDiscosOwnStrongWindAlarmIsNotRepeated() {
+        val out = HudAlerts.of(HudAlerts.Inputs(connected = true, warningAlarms = setOf("STRONG_WIND"), strongWind = true))
+        assertEquals(listOf("STRONG WIND"), out)
+    }
 }

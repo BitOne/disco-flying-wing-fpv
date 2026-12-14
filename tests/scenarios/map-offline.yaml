@@ -32,7 +32,7 @@ steps:
   - tap_text: Flight view
   - expect_texts: [CIRCLING]
   - send: [button rear_right]
-  - expect_texts: ["HUD MAP"]
+  - expect_texts: ["MAP, HOME"]
   - wait: 3000
   - screenshot: map-offline
   - send: [button rear_right]

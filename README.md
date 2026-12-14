@@ -33,8 +33,9 @@ simulator.
   HUD in each eye. Tap the view to set the lens offsets and height. Head
   tracking moves the camera.
 - **HUD modes:** switched with the controller's buttons. Classic text,
-  minimal (battery and an arrow to home), jet fighter (horizon, speed and
-  altitude tapes, heading), and a moving map.
+  minimal (battery and an arrow to home), and jet fighter (horizon, speed
+  and altitude tapes, heading). A button shows a small moving map at the
+  bottom right, over any mode and in the headset.
 - **Maps:** aerial photos (IGN, France), satellite photos, any XYZ tile
   URL, or an offline OpenStreetMap file. You can download an area before
   the flight, to fly without network.
@@ -56,7 +57,10 @@ simulator.
 - **Photos and videos:** the Disco's photos and videos, with thumbnails. Download them
   to the phone's gallery, or delete them.
 - **HUD extras:** Wi-Fi signal, recording time or free storage, wind, and
-  the time and battery needed to get home (GO HOME warning).
+  the time and battery needed to get home with what is spare.
+- **Way home warnings:** strong wind, a headwind too strong to get home,
+  and a battery close to or under what the way home needs. The phone
+  vibrates and beeps with them. Both can be turned off in Settings.
 - **Privacy:** no account and no data sent anywhere. GroundSdk's uploads
   to Parrot's cloud are off. The only Internet requests are map tiles,
   GPS data for the Disco, and Parrot's list of firmware versions.

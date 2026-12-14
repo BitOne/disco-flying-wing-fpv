@@ -1,7 +1,8 @@
 name: Disco FPV moving map, last GPS position and settings
 description: >
   Needs `make fake`, `make video` and `make emu`. The controller's map
-  button (B by default) shows the moving map over the HUD and hides it
+  button (rear right by default) shows the moving map in a small square at
+  the bottom right, over the HUD, and hides it
   again; when the GPS fix is lost the map stays on the last fix, which the
   HUD shows too and which is remembered: the settings screen shows it after
   a restart. The settings change the map button, how the map shows, the
@@ -19,17 +20,17 @@ steps:
   - tap_text: Flight view
   - expect_texts: [CIRCLING]
   - send: [button rear_right]
-  - expect_texts: ["HUD MAP, HOME 3", "RING 100 m"]
-  - expect_image: { region: [0.35, 0.3, 0.65, 0.7], min_contrast: 30 }
+  - expect_texts: ["MAP, HOME 3", "RING 100 m", CIRCLING]
+  - expect_image: { region: [0.62, 0.5, 0.98, 0.98], min_contrast: 30 }
   - screenshot: map
   - send: [button rear_right]
-  - expect_gone: [HUD MAP]
+  - expect_gone: ["MAP, HOME"]
   - expect_texts: [CIRCLING]
   # the fix is lost: the last one, on the HUD and the map
   - send: [fail gps]
   - expect_texts: [GPS LOST, "LAST FIX 45.18"]
   - send: [button rear_right]
-  - expect_texts: ["HUD MAP", "LAST FIX"]
+  - expect_texts: ["MAP, HOME", "LAST FIX 45.18"]
   - screenshot: map-last-fix
   - send: [button rear_right]
   # remembered: shown in the settings, after a restart

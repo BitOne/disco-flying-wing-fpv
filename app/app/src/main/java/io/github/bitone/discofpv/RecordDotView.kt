@@ -9,7 +9,8 @@ import android.graphics.Paint
 import android.util.AttributeSet
 
 /**
- * A red dot and "REC" near the top of the HUD area while the Disco records
+ * A red dot and "REC" near the top of the HUD area, right of the heading box
+ * of the fighter HUD, while the Disco records
  * a video, in every HUD mode and in the headset, so the pilot always knows.
  */
 class RecordDotView @JvmOverloads constructor(
@@ -26,7 +27,7 @@ class RecordDotView @JvmOverloads constructor(
         val y = text.textSize * 3f
         val label = "REC"
         val textWidth = text.measureText(label)
-        val x = w / 2 - (r * 3 + textWidth) / 2 + r
+        val x = w * 0.58f + r
         fill.color = RED
         canvas.drawCircle(x, y, r, fill)
         text.textAlign = Paint.Align.LEFT

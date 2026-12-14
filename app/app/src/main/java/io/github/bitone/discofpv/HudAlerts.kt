@@ -26,11 +26,22 @@ object HudAlerts {
         /** A hobby radio on the Disco's receiver is on (RcReceiver), and its receiver connected. */
         val radioEnabled: Boolean = false,
         val radioConnected: Boolean = false,
-        /** The battery left is close to what the way home needs (FlightEstimator). */
+        /** The way home (FlightEstimator), when its warnings are on in the settings. */
         val goHome: Boolean = false,
+        val batteryTooLow: Boolean = false,
+        val strongWind: Boolean = false,
+        val windBlocksHome: Boolean = false,
         /** Return home in progress: GroundSdk's ReturnHomePilotingItf.Reason name, null when not active. */
         val returnHome: String? = null,
     )
+
+    const val WIND_BLOCKS_HOME = "WIND: CANNOT GET HOME"
+    const val BATTERY_TOO_LOW = "BATTERY: TOO LOW TO GET HOME"
+    const val GO_HOME = "BATTERY: GO HOME"
+    const val STRONG_WIND = "STRONG WIND"
+
+    /** The way home's warnings, the ones that vibrate and beep (WarningAlarm). */
+    val WAY_HOME = setOf(WIND_BLOCKS_HOME, BATTERY_TOO_LOW, GO_HOME, STRONG_WIND)
 
     /** Signal below which the link is shown as weak, dBm. */
     const val WEAK_RSSI = -80
@@ -66,7 +77,12 @@ object HudAlerts {
         // that the radio's take-control switch decides who flies
         if (i.radioEnabled && !i.radioConnected) out.add(0, "RADIO LOST")
         i.returnHome?.let { out.add(0, returnHomeText(it)) }
-        if (i.goHome) out += "BATTERY: GO HOME"
+        val home = mutableListOf<String>()
+        if (i.windBlocksHome) home += WIND_BLOCKS_HOME
+        if (i.batteryTooLow) home += BATTERY_TOO_LOW
+        if (i.goHome) home += GO_HOME
+        if (i.strongWind && "STRONG_WIND" !in i.criticalAlarms && "STRONG_WIND" !in i.warningAlarms) home += STRONG_WIND
+        out.addAll(if (i.returnHome != null) 1 else 0, home)
         if (i.gpsLost) out += "GPS LOST"
         if (i.rssi != null && i.rssi < WEAK_RSSI) out += "WEAK LINK"
         if (i.magnetometerCalibrated == false) out += "CALIBRATE COMPASS"

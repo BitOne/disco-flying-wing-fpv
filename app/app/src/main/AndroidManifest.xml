@@ -9,6 +9,7 @@
     <!-- Map screen: centre the preview on this phone's position (asked only
          then; the Disco's own position comes from the Disco). -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application

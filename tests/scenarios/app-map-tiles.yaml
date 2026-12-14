@@ -36,7 +36,7 @@ steps:
   - tap_text: Flight view
   - expect_texts: [CIRCLING]
   - send: [button rear_right]
-  - expect_texts: ["HUD MAP"]
+  - expect_texts: ["MAP, HOME"]
   - expect_http: { url: "http://127.0.0.1:8091/stats", matches: "served [1-9]" }
   - wait: 2000
   - screenshot: map-tiles

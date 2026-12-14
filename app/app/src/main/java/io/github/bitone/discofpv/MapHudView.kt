@@ -16,21 +16,23 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Moving map, track up: the Disco at the centre pointing up, its trail,
- * home (on the edge with its distance when beyond the range ring), north,
- * and a range ring sized to keep home in view. Without a GPS position it is
- * centred on the last fix, drawn as a cross with its coordinates and age.
- * Over the video in a dark disc, optionally on map tiles ([tiles]: web
- * tiles, or an offline map file drawn on the phone).
+ * Moving map, track up, in a small dark square at the bottom right of the
+ * HUD area, over any HUD mode: the Disco at the centre pointing up, its
+ * trail, home (on the edge when beyond the range ring), north, and a range
+ * ring sized to keep home in view, with the ring's size, the heading and
+ * the distance home in the corners. Without a GPS position it is centred
+ * on the last fix, drawn as a cross (the HUD's LAST FIX line gives its
+ * coordinates). Optionally on map tiles ([tiles]: web tiles, or an offline
+ * map file drawn on the phone).
  */
 class MapHudView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : HudCanvasView(context, attrs) {
 
-    private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val box = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#90000000")
+        color = Color.parseColor("#D0000000")
     }
     private val path = Path()
     private val clip = Path()
@@ -45,7 +47,7 @@ class MapHudView @JvmOverloads constructor(
 
     override fun describe(model: HudModel): String {
         val ring = MapProjection.ringFor(rangeOf(model))
-        return "HUD MAP, ${HudFormat.home(model.homeDistance)}, RING ${ring.toInt()} m" +
+        return "MAP, ${HudFormat.home(model.homeDistance)}, RING ${ring.toInt()} m" +
             (model.lastFix?.takeIf { model.position == null }?.let { ", LAST FIX" } ?: "")
     }
 
@@ -57,23 +59,20 @@ class MapHudView @JvmOverloads constructor(
     }
 
     /**
-     * Tiles in the disc, rotated with the map (track up): the zoom whose
+     * Tiles in the square, rotated with the map (track up): the zoom whose
      * pixels are just finer than the screen's, scaled down to it.
      */
     private fun drawTiles(
         canvas: Canvas, layer: TileLayer, center: GeoPoint, heading: Double,
-        metresPerPx: Double, cx: Float, cy: Float, r: Float,
+        metresPerPx: Double, cx: Float, cy: Float, half: Float,
     ) {
         val z = TileMath.zoomFor(center.latitude, metresPerPx, maxZoom = layer.source.maxZoom)
         val scale = (TileMath.metresPerPixel(center.latitude, z) / metresPerPx).toFloat()
         val (gx, gy) = TileMath.pixel(center, z)
-        val reach = r / scale // disc radius in tile pixels
+        val reach = half * 1.5f / scale
         val (x0, y0) = TileMath.tileOf(gx - reach, gy - reach)
         val (x1, y1) = TileMath.tileOf(gx + reach, gy + reach)
         canvas.save()
-        clip.reset()
-        clip.addCircle(cx, cy, r * 1.08f, Path.Direction.CW)
-        canvas.clipPath(clip)
         canvas.translate(cx, cy)
         canvas.rotate(-heading.toFloat())
         canvas.scale(scale, scale)
@@ -87,26 +86,40 @@ class MapHudView @JvmOverloads constructor(
             }
         }
         canvas.restore()
-        // whose picture is under the Disco (several sources for satellite)
         val (tx, ty) = TileMath.tileOf(gx, gy)
         val attribution = layer.attribution(z, tx, ty)
         if (attribution.isNotEmpty()) {
             val small = text.textSize
-            text.textSize = small * 0.55f
+            text.textSize = small * 0.5f
             text.color = HUD_COLOR
             text.textAlign = Paint.Align.CENTER
-            canvas.drawText(attribution, cx, cy + r * 0.95f, text)
+            canvas.drawText(attribution, cx, cy + half - text.textSize * 1.6f, text)
             text.textSize = small
         }
     }
 
     override fun drawHud(canvas: Canvas) {
-        scalePaints(0.045f)
+        scalePaints(0.035f)
+        val side = min(w, h) * SIZE
+        val margin = min(w, h) * MARGIN
+        canvas.save()
+        canvas.translate(w - side - margin, h - side - margin)
+        val corner = side * 0.06f
+        canvas.drawRoundRect(0f, 0f, side, side, corner, corner, box)
+        clip.reset()
+        clip.addRoundRect(0f, 0f, side, side, corner, corner, Path.Direction.CW)
+        canvas.clipPath(clip)
+        drawMap(canvas, side)
+        canvas.restore()
+    }
+
+    /** The map in a [side] x [side] square at the origin, already clipped to it. */
+    private fun drawMap(canvas: Canvas, side: Float) {
         val m = model
-        val cx = w / 2f
-        val cy = h / 2f
-        val r = min(w, h) * 0.44f
-        canvas.drawCircle(cx, cy, r * 1.08f, disc)
+        val cx = side / 2f
+        val cy = side / 2f
+        val r = side * 0.40f
+        val pad = text.textSize * 0.4f
         val center = m.mapPosition
         text.textAlign = Paint.Align.CENTER
         if (center == null) {
@@ -119,22 +132,18 @@ class MapHudView @JvmOverloads constructor(
         val ringMetres = MapProjection.ringFor(rangeOf(m))
         val proj = MapProjection(center, heading, r / ringMetres)
 
-        tiles?.let { drawTiles(canvas, it, center, heading, ringMetres / r, cx, cy, r) }
+        tiles?.let { drawTiles(canvas, it, center, heading, ringMetres / r, cx, cy, side / 2f) }
 
-        // range ring and its half
         line.color = HUD_COLOR
         canvas.drawCircle(cx, cy, r, line)
         canvas.drawCircle(cx, cy, r / 2, line)
-        text.color = HUD_COLOR
-        canvas.drawText(String.format(Locale.US, "%d m", ringMetres.toInt()), cx, cy - r - text.textSize * 0.4f, text)
 
-        // north on the ring
+        text.color = HUD_COLOR
         val north = proj.project(GeoPoint(center.latitude + 1.0, center.longitude))
         val nd = hypot(north.first, north.second)
         canvas.drawText("N", cx + (north.first / nd * r).toFloat(),
             cy + (north.second / nd * r).toFloat() + text.textSize / 3, text)
 
-        // trail, within the disc (old points can be far away)
         if (m.trail.size >= 2) {
             path.reset()
             m.trail.forEachIndexed { i, p ->
@@ -142,15 +151,9 @@ class MapHudView @JvmOverloads constructor(
                 if (i == 0) path.moveTo(cx + x.toFloat(), cy + y.toFloat())
                 else path.lineTo(cx + x.toFloat(), cy + y.toFloat())
             }
-            canvas.save()
-            clip.reset()
-            clip.addCircle(cx, cy, r * 1.08f, Path.Direction.CW)
-            canvas.clipPath(clip)
             canvas.drawPath(path, line)
-            canvas.restore()
         }
 
-        // home, clamped to the ring
         m.home?.let { home ->
             var (x, y) = proj.project(home)
             val d = hypot(x, y)
@@ -166,18 +169,12 @@ class MapHudView @JvmOverloads constructor(
             canvas.drawText("H", hx, hy + text.textSize / 3, text)
         }
 
-        // the drone (or its last fix)
-        val s = text.textSize * 0.8f
+        val s = text.textSize * 0.7f
         if (lost) {
             line.color = WARNING_COLOR
             canvas.drawLine(cx - s, cy - s, cx + s, cy + s, line)
             canvas.drawLine(cx - s, cy + s, cx + s, cy - s, line)
             line.color = HUD_COLOR
-            text.color = WARNING_COLOR
-            val fix = m.lastFix
-            if (fix != null) {
-                canvas.drawText(HudAlerts.lastFix(fix, System.currentTimeMillis()), cx, cy + r + text.textSize * 1.2f, text)
-            }
         } else {
             path.reset()
             path.moveTo(cx, cy - s * 1.4f)
@@ -187,15 +184,20 @@ class MapHudView @JvmOverloads constructor(
             path.close()
             fill.color = HUD_COLOR
             canvas.drawPath(path, fill)
-            text.color = HUD_COLOR
-            canvas.drawText(HudFormat.home(m.homeDistance), cx, cy + r + text.textSize * 1.2f, text)
         }
-        // heading reference: up is the track
-        text.textAlign = Paint.Align.LEFT
+
         text.color = HUD_COLOR
+        text.textAlign = Paint.Align.LEFT
+        canvas.drawText(String.format(Locale.US, "%d m", ringMetres.toInt()), pad, pad + text.textSize, text)
+        canvas.drawText(HudFormat.home(m.homeDistance), pad, side - pad, text)
         if (!lost && m.heading != null) {
-            canvas.drawText(HudTape.heading(m.heading), cx + r * cos(-Math.PI / 4).toFloat(),
-                cy - r * sin(Math.PI / 4).toFloat(), text)
+            text.textAlign = Paint.Align.RIGHT
+            canvas.drawText(HudTape.heading(m.heading), side - pad, pad + text.textSize, text)
         }
+    }
+
+    private companion object {
+        const val SIZE = 0.42f
+        const val MARGIN = 0.02f
     }
 }

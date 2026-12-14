@@ -27,7 +27,7 @@ steps:
   - tap_text: Flight view
   - expect_texts: [CIRCLING]
   - send: [button rear_right]
-  - expect_texts: ["HUD MAP"]
+  - expect_texts: ["MAP, HOME"]
   - wait: 5000
   - screenshot: satellite-grenoble
   - send: [home 21.2665 -157.8205 3, gps 21.2670 -157.8200 60]

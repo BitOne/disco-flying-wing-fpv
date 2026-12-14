@@ -23,7 +23,11 @@ import kotlin.math.sin
  *   [DRAIN_WINDOW_MS] of this flight (unknown before [DRAIN_MIN_MS] and a
  *   1 % drop);
  * - battery for home = drain x (time home + [LANDING_S] to circle down and
- *   land); "go home" when the battery left is within [RESERVE_PCT] of it.
+ *   land); "go home" when the battery left is within [RESERVE_PCT] of it,
+ *   "too low" when it is under it, and the spare is what is left over;
+ * - strong wind when the wind reaches [STRONG_WIND_FRACTION] of the cruise
+ *   airspeed; "wind: cannot get home" when the headwind on the way home
+ *   leaves less than [MIN_HOME_SPEED] over the ground.
  *
  * Estimates, shown as such: the drain varies with the throttle, the wind
  * with height.
@@ -36,6 +40,10 @@ class FlightEstimator {
         val homeSeconds: Double? = null,
         val homeBattery: Int? = null,      // % needed to get home and land
         val goHome: Boolean = false,
+        val spare: Int? = null,
+        val tooLow: Boolean = false,
+        val strongWind: Boolean = false,
+        val windBlocksHome: Boolean = false,
     )
 
     private var windN: Double? = null
@@ -82,15 +90,20 @@ class FlightEstimator {
         val wN = windN
         val wE = windE
         var homeS: Double? = null
+        var blocked = false
         if (homeDistance != null && homeBearing != null) {
             val b = Math.toRadians(homeBearing)
-            // the wind's component along the way home (tailwind positive)
             val along = if (wN != null && wE != null) wN * cos(b) + wE * sin(b) else 0.0
             homeS = homeDistance / max(MIN_HOME_SPEED, cruise + along)
+            blocked = homeDistance > HOME_NEAR_M && cruise + along < MIN_HOME_SPEED
         }
         val need = if (homeS != null && drain != null) (drain * (homeS + LANDING_S)).roundToInt().coerceAtLeast(1) else null
-        val goHome = need != null && batteryPct != null && batteryPct <= need + RESERVE_PCT
-        return Estimate(windSpeed(), windFrom(), homeS, need, goHome)
+        val spare = if (need != null && batteryPct != null) batteryPct - need else null
+        val tooLow = spare != null && spare < 0
+        val goHome = spare != null && spare <= RESERVE_PCT && !tooLow
+        val wind = windSpeed()
+        val strong = wind != null && wind >= STRONG_WIND_FRACTION * cruise
+        return Estimate(wind, windFrom(), homeS, need, goHome, spare, tooLow, strong, blocked)
     }
 
     private fun drainPerSecond(nowMs: Long): Double? {
@@ -123,6 +136,8 @@ class FlightEstimator {
         const val DRAIN_MIN_MS = 60_000L
         const val LANDING_S = 60.0
         const val RESERVE_PCT = 10
+        const val STRONG_WIND_FRACTION = 0.5
+        const val HOME_NEAR_M = 150.0
 
         private val POINTS = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
@@ -137,12 +152,13 @@ class FlightEstimator {
         /** Below this (m/s) the wind is shown as calm. */
         const val CALM = 1.0
 
-        /** "HOME 3 min, 14 %". */
-        fun homeText(seconds: Double?, battery: Int?): String {
+        /** "HOME 3 min, needs 14 %, spare 18 %": the time home, the battery it takes and what is left over. */
+        fun homeText(seconds: Double?, battery: Int?, spare: Int? = null): String {
             if (seconds == null) return "HOME --"
             val min = (seconds / 60).roundToInt()
             val time = if (min < 1) "<1 min" else "$min min"
-            return if (battery == null) "HOME $time" else "HOME $time, $battery %"
+            if (battery == null) return "HOME $time"
+            return "HOME $time, needs $battery %" + (spare?.let { ", spare $it %" } ?: "")
         }
     }
 }

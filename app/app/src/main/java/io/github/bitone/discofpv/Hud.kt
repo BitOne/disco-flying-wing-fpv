@@ -11,8 +11,9 @@ import android.widget.TextView
 /**
  * One HUD (hud.xml or hud_headset.xml under [root]): renders [HudModel]
  * in the current [HudMode], switches modes (showing the new mode's name for
- * a moment), shows the moving map over any mode on demand ([showMap]), and
- * the warnings ([HudModel.alerts], last fix) in every mode.
+ * a moment), shows the moving map in a small square at the bottom right
+ * over any mode on demand ([showMap]), and the warnings ([HudModel.alerts],
+ * last fix) in every mode.
  */
 class Hud(private val root: View, mode: HudMode) {
 
@@ -45,7 +46,7 @@ class Hud(private val root: View, mode: HudMode) {
     var mode: HudMode = mode
         private set
 
-    /** The map is shown over the current mode (the controller's map button). */
+    /** The map square is shown over the current mode (the controller's map button). */
     var mapShown: Boolean = false
         private set
 
@@ -87,11 +88,10 @@ class Hud(private val root: View, mode: HudMode) {
     }
 
     private fun show() {
-        val m = if (mapShown) HudMode.MAP else mode
-        classic.visibility = if (m == HudMode.CLASSIC) View.VISIBLE else View.GONE
-        minimal.visibility = if (m == HudMode.MINIMAL) View.VISIBLE else View.GONE
-        fighter.visibility = if (m == HudMode.FIGHTER) View.VISIBLE else View.GONE
-        map.visibility = if (m == HudMode.MAP) View.VISIBLE else View.GONE
+        classic.visibility = if (mode == HudMode.CLASSIC) View.VISIBLE else View.GONE
+        minimal.visibility = if (mode == HudMode.MINIMAL) View.VISIBLE else View.GONE
+        fighter.visibility = if (mode == HudMode.FIGHTER) View.VISIBLE else View.GONE
+        map.visibility = if (mapShown) View.VISIBLE else View.GONE
     }
 
     private var pending: HudModel? = null
@@ -131,7 +131,8 @@ class Hud(private val root: View, mode: HudMode) {
             m.recordingSinceMs != null || (m.storageFree ?: Long.MAX_VALUE) < HudFormat.LOW_STORAGE_BYTES)
         text(R.id.hud_gps, HudFormat.gps(m.gpsFixed, m.satellites))
         text(R.id.hud_wind, FlightEstimator.windText(m.estimate.windSpeed, m.estimate.windFrom))
-        text(R.id.hud_home_eta, FlightEstimator.homeText(m.estimate.homeSeconds, m.estimate.homeBattery), m.estimate.goHome)
+        text(R.id.hud_home_eta, FlightEstimator.homeText(m.estimate.homeSeconds, m.estimate.homeBattery, m.estimate.spare),
+            m.estimate.goHome || m.estimate.tooLow)
         text(R.id.hud_camera, HudAlerts.camera(m.cameraTilt, m.cameraPan) ?: "")
         renderAlerts(m)
     }
@@ -140,9 +141,7 @@ class Hud(private val root: View, mode: HudMode) {
         // no video alert without a link: LINK LOST says it all
         val lines = ((if (m.connected) extraAlerts.values.toList() else emptyList()) + m.alerts).toMutableList()
         val fix = m.lastFix
-        // where it was, also (above all) with the link lost: a crash, the
-        // battery thrown out; in every mode but the map, which draws it
-        if (m.position == null && fix != null && !(mapShown || mode == HudMode.MAP)) {
+        if (m.position == null && fix != null) {
             lines += HudAlerts.lastFix(fix, System.currentTimeMillis())
         }
         val value = lines.joinToString("\n")

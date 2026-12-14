@@ -52,10 +52,42 @@ class FlightEstimatorTest {
         // (300 s + 60 s landing) / 20 s per %
         assertEquals(18, r.homeBattery)
         assertFalse(r.goHome)
-        assertEquals("HOME 5 min, 18 %", FlightEstimator.homeText(r.homeSeconds, r.homeBattery))
-        // low battery: within the reserve of what home needs
-        r = e.update(121_000, true, 0.0, 12.0, 12.0, 0.0, 27, 3600.0, 180.0)
+        assertEquals(66, r.spare)
+        assertEquals("HOME 5 min, needs 18 %, spare 66 %", FlightEstimator.homeText(r.homeSeconds, r.homeBattery, r.spare))
+        for (t in 121..1300) {
+            r = e.update(t * 1000L, true, 0.0, 12.0, 12.0, 0.0, 90 - t / 20, 3600.0, 180.0)
+        }
+        assertTrue(r.spare!! in 1..FlightEstimator.RESERVE_PCT)
         assertTrue(r.goHome)
+        assertFalse(r.tooLow)
+        for (t in 1301..1580) {
+            r = e.update(t * 1000L, true, 0.0, 12.0, 12.0, 0.0, 90 - t / 20, 3600.0, 180.0)
+        }
+        assertTrue(r.tooLow)
+        assertFalse(r.goHome)
+    }
+
+    @Test
+    fun aHeadwindAsFastAsTheDiscoBlocksTheWayHome() {
+        val e = FlightEstimator()
+        var r = FlightEstimator.Estimate()
+        for (t in 0..120) {
+            r = e.update(t * 1000L, true, 0.0, 12.0, 22.0, 0.0, 90, 2000.0, 180.0)
+        }
+        assertTrue(r.strongWind)
+        assertTrue(r.windBlocksHome)
+        r = e.update(121_000, true, 0.0, 12.0, 22.0, 0.0, 90, 2000.0, 0.0)
+        assertTrue(r.strongWind)
+        assertFalse(r.windBlocksHome)
+    }
+
+    @Test
+    fun aLightWindIsNotStrong() {
+        val e = FlightEstimator()
+        var r = FlightEstimator.Estimate()
+        for (t in 0..60) r = e.update(t * 1000L, true, 0.0, 12.0, 15.0, 0.0, 90, 2000.0, 180.0)
+        assertFalse(r.strongWind)
+        assertFalse(r.windBlocksHome)
     }
 
     @Test
