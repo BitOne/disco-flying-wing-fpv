@@ -95,7 +95,7 @@ index c173510..6205485 100644
  precision highp float;
  
 -layout (location = 0) uniform samplerExternalOES sampler;
-+uniform samplerExternalOES sampler; // texture unit 0 (default)
++uniform samplerExternalOES sampler;
  
  in vec2 fragTexCoords;
  
@@ -125,7 +125,7 @@ index 0c927da..49cdc31 100644
  precision highp float;
  
 -layout (location = 0) uniform sampler2D sampler;
-+uniform sampler2D sampler; // texture unit 0 (default)
++uniform sampler2D sampler;
  
  in vec2 fragTexCoordsR;
  in vec2 fragTexCoordsG;
@@ -133,17 +133,15 @@ diff --git a/groundsdk/src/main/res/raw/gsdk_internal_hmd_lens_vertex.glsl b/gro
 index 044a48d..af1dd74 100644
 --- a/groundsdk/src/main/res/raw/gsdk_internal_hmd_lens_vertex.glsl
 +++ b/groundsdk/src/main/res/raw/gsdk_internal_hmd_lens_vertex.glsl
-@@ -2,11 +2,10 @@
+@@ -2,11 +2,9 @@
  
  precision highp float;
  
 -// uniform location 0 reserved for sampler in fragment shader
 -
--// lens mesh sizing
+ // lens mesh sizing
 -layout (location = 1) uniform vec2 meshScale;
 -layout (location = 2) uniform vec2 texScale;
-+// lens mesh sizing (no explicit uniform locations: not allowed in GLSL ES 3.00;
-+// locations are queried with glGetUniformLocation)
 +uniform vec2 meshScale;
 +uniform vec2 texScale;
  
@@ -158,7 +156,7 @@ index c173510..6205485 100644
  precision highp float;
  
 -layout (location = 0) uniform samplerExternalOES sampler;
-+uniform samplerExternalOES sampler; // texture unit 0 (default)
++uniform samplerExternalOES sampler;
  
  in vec2 fragTexCoords;
  

@@ -11,25 +11,25 @@ and notify the observers, whose lists browse again.
 diff --git a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/peripheral/bebop/media/BebopMediaStore.java b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/peripheral/bebop/media/BebopMediaStore.java
 --- a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/peripheral/bebop/media/BebopMediaStore.java
 +++ b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/peripheral/bebop/media/BebopMediaStore.java
-@@ -72,6 +72,12 @@
+@@ -72,6 +72,14 @@
      @Nullable
      private List<MediaItemImpl> mCachedMediaList = null;
  
-+    /** Disco FPV: the media counts last reported by the drone. */
++    /**
++     * Photo count (photos and raw photos) last reported by the drone, -1 before the first report.
++     */
 +    private int mLastPhotos = -1;
 +
-+    /** Disco FPV: the media counts last reported by the drone. */
++    /** Video count last reported by the drone, -1 before the first report. */
 +    private int mLastVideos = -1;
 +
      /**
       * Constructor.
       *
-@@ -186,11 +192,23 @@
+@@ -186,11 +194,20 @@
                                  + nbvideos + ", nbrawphotos: " + nbrawphotos + "]");
              }
  
-+            // Disco FPV: new or deleted media, the cached listing is stale;
-+            // the browse that follows the update lists the drone again
 +            boolean changed = nbphotos + nbrawphotos != mLastPhotos || nbvideos != mLastVideos;
 +            if (changed) {
 +                mCachedMediaList = null;
@@ -42,20 +42,18 @@ diff --git a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/pe
                      .updateVideoResourceCount(nbvideos)
                      .notifyUpdated();
 +            if (changed) {
-+                // the media lists being watched browse again
 +                mMediaStore.notifyObservers();
 +            }
          }
      };
  
-@@ -312,7 +330,11 @@
+@@ -312,7 +332,10 @@
                      @Override
                      public void onTransferCompleted(boolean successful, @Nullable Object data) {
                          if (mCachedMediaList != null) mCachedMediaList.clear();
 -                        new Handler(Looper.getMainLooper()).post(() -> callback.onRequestComplete(successful ? MediaRequest.Status.SUCCESS : MediaRequest.Status.FAILED));
 +                        new Handler(Looper.getMainLooper()).post(() -> {
 +                            callback.onRequestComplete(successful ? MediaRequest.Status.SUCCESS : MediaRequest.Status.FAILED);
-+                            // Disco FPV: the media lists being watched browse again
 +                            mMediaStore.notifyObservers();
 +                        });
                      }

@@ -38,20 +38,13 @@ index bb96e21..9e180d7 100644
      /**
       * Requests user permission to use an USB RC accessory.
       *
-@@ -215,9 +222,22 @@ public final class ArsdkUsbMuxBackendController extends ArsdkBackendController {
+@@ -215,9 +222,15 @@ public final class ArsdkUsbMuxBackendController extends ArsdkBackendController {
                      mPermissionReceiver = null;
                  }
              };
 -            mContext.registerReceiver(mPermissionReceiver, new IntentFilter(ACTION_USB_ACCESSORY_PERMISSION));
 -            mUsbManager.requestPermission(rc,
 -                    PendingIntent.getBroadcast(mContext, 0, new Intent(ACTION_USB_ACCESSORY_PERMISSION), 0));
-+            // Disco FPV: Android 14+ (target 34+) requires an exported flag on
-+            // runtime receivers of non-system broadcasts (SecurityException
-+            // otherwise), and Android 12+ (target 31+) a mutability flag on
-+            // PendingIntents (IllegalArgumentException otherwise): mutable, as
-+            // UsbManager adds the permission result to it, so it is made
-+            // explicit (our package), which Android 14+ requires of mutable
-+            // PendingIntents; not exported, as only our PendingIntent sends it.
 +            IntentFilter filter = new IntentFilter(ACTION_USB_ACCESSORY_PERMISSION);
 +            if (Build.VERSION.SDK_INT >= 33) {
 +                mContext.registerReceiver(mPermissionReceiver, filter, RECEIVER_NOT_EXPORTED);

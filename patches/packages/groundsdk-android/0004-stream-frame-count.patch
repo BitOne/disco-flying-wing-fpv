@@ -19,12 +19,12 @@ index c69fa3f..6cf9d04 100644
          super.onDetachedFromWindow();
      }
  
-+    /** Disco FPV: the current stream renderer, for its frame count; main thread. */
++    /** The current stream renderer, for its frame count; main thread. */
 +    @Nullable
 +    private GlRenderSink.Renderer mCountedRenderer;
 +
 +    /**
-+     * Disco FPV: number of distinct stream frames rendered so far. It stays
++     * Number of distinct stream frames rendered so far. It stays
 +     * still while the view keeps showing the same frame (a frozen stream),
 +     * and starts over with each new stream renderer.
 +     *
@@ -59,7 +59,7 @@ index a328571..b16a7c2 100644
          boolean renderFrame();
  
 +        /**
-+         * Disco FPV: number of distinct frames rendered so far; still while the
++         * Number of distinct frames rendered so far; still while the
 +         * same frame is rendered again (a frozen stream). Any thread.
 +         *
 +         * @return the count, wrapping around, -1 if unknown
@@ -96,12 +96,12 @@ index 9cfc72e..f0976e3 100644
      }
  
      /** Listens to GL render sink events. Callbacks are called on main thread. */
-+    /** Disco FPV: the current stream renderer, for its frame count; main thread. */
++    /** The current stream renderer, for its frame count; main thread. */
 +    @Nullable
 +    private GlRenderSink.Renderer mCountedRenderer;
 +
 +    /**
-+     * Disco FPV: number of distinct stream frames rendered so far. It stays
++     * Number of distinct stream frames rendered so far. It stays
 +     * still while the view keeps showing the same frame (a frozen stream),
 +     * and starts over with each new stream renderer.
 +     *
@@ -136,13 +136,13 @@ index e758dd0..c258471 100644
       * Zone x coordinate at index 0; zone y coordinate at index 1; zone width at index 2; zone height at index 3.
       */
 -    private final int[] mTmpContentZone = new int[4];
-+    private final int[] mTmpContentZone = new int[5]; // Disco FPV: [4] the frame count
++    private final int[] mTmpContentZone = new int[5];
 +
-+    /** Disco FPV: distinct frames rendered, updated on the rendering thread. */
++    /** Distinct frames rendered, updated on the rendering thread. */
 +    private volatile int mFrameCount;
 +
 +    /**
-+     * Disco FPV: number of distinct frames rendered so far; it stays still
++     * Number of distinct frames rendered so far; it stays still
 +     * while the same frame is rendered again (a frozen stream). Any thread.
 +     *
 +     * @return the count, wrapping around
@@ -169,7 +169,7 @@ index 6e65734..b288c86 100644
  	struct sdkcore_overlayer *overlayer;
  	/** Configured texture loader; NULL if none. */
  	struct sdkcore_texture_loader *texture_loader;
-+	/** Disco FPV: distinct frames rendered (play timestamp changes), and
++	/** Distinct frames rendered (play timestamp changes), and
 +	 *  the last frame's play timestamp; a frozen stream renders the same
 +	 *  frame again on pdraw's timer, the count then stays still. */
 +	uint32_t frames;
@@ -212,7 +212,7 @@ index 4479514..bdc3ffb 100644
  		struct pdraw_rect *content_zone);
  
 +/**
-+ * Disco FPV: number of distinct frames rendered so far (a frame rendered
++ * Number of distinct frames rendered so far (a frame rendered
 + * again, as a frozen stream is, does not count); wraps around.
 + * @param[in] self: renderer instance
 + * @return the count, 0 if none
@@ -234,11 +234,10 @@ index 36ac54a..a9e61f8 100644
  	jint *contentZonePtr = (*env)->GetPrimitiveArrayCritical(env, contentZone,
  			NULL);
  	RETURN_VAL_IF_FAILED(contentZonePtr != NULL, -ENOMEM, JNI_TRUE);
-@@ -311,6 +312,9 @@ Java_com_parrot_drone_sdkcore_stream_SdkCoreRenderer_nativeRenderFrame(
+@@ -311,6 +312,8 @@ Java_com_parrot_drone_sdkcore_stream_SdkCoreRenderer_nativeRenderFrame(
  	contentZonePtr[1] = (jint) content_zone.y;
  	contentZonePtr[2] = (jint) content_zone.width;
  	contentZonePtr[3] = (jint) content_zone.height;
-+	/* Disco FPV: distinct frames rendered, in a fifth element if any */
 +	if (zoneLen > 4)
 +		contentZonePtr[4] = (jint) sdkcore_renderer_frame_count(self);
  

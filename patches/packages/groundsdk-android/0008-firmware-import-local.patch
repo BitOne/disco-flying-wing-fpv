@@ -15,7 +15,7 @@ diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/facility/Firmwar
      boolean isQueryingRemoteFirmwares();
  
 +    /**
-+     * Disco FPV: makes a firmware update file the application provides
++     * Makes a firmware update file the application provides
 +     * (already checked by it, e.g. against known checksums) available
 +     * locally, as if downloaded: the device's updater then offers it.
 +     *
@@ -39,7 +39,7 @@ diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/facilit
          void download(@NonNull FirmwareInfo firmware, @NonNull FirmwareDownloader.Task.Observer observer);
 +
 +        /**
-+         * Disco FPV: registers a local firmware update file.
++         * Registers a local firmware update file.
 +         *
 +         * @param firmware identifies the firmware the file contains
 +         * @param file     the update file
@@ -85,7 +85,7 @@ diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/engine/
       *         {@code false}
       */
 +    /**
-+     * Disco FPV: a firmware update file provided by the application, made
++     * A firmware update file provided by the application, made
 +     * available locally (an entry is created if the store has none).
 +     *
 +     * @param firmware identifies the firmware the file contains

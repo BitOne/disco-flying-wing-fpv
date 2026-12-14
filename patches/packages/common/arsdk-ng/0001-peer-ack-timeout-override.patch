@@ -19,12 +19,10 @@ index 273134f..bd56f39 100644
  
  	ARSDK_RETURN_ERR_IF_FAILED(ret_itf != NULL, -EINVAL);
  	*ret_itf = NULL;
-@@ -443,6 +446,18 @@ int arsdk_peer_create_cmd_itf(struct arsdk_peer *self,
+@@ -443,6 +446,16 @@ int arsdk_peer_create_cmd_itf(struct arsdk_peer *self,
  		ackoff = ARSDK_TRANSPORT_ID_ACKOFF;
  	}
  
-+	/* Optional override of the acknowledged queue's timeout (test rigs
-+	 * standing in for a device): ARSDK_D2C_ACK_TIMEOUT_MS */
 +	if (ack_env != NULL && atoi(ack_env) > 0 && tx_count <= 4) {
 +		uint32_t i;
 +		memcpy(tx_info_copy, tx_info_table, tx_count * sizeof(*tx_info_table));

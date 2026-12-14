@@ -24,7 +24,7 @@ index 8705522..3e97f12 100644
                  // peripherals
                  new AnafiMagnetometer(this),
                  new DiscoPitot(this),
-+                new DiscoRcReceiver(this), // Disco FPV
++                new DiscoRcReceiver(this),
                  new DiscoFlightTuning(this),
                  new AnafiSystemInfo(this),
                  new AnafiBeeper(this),
@@ -33,9 +33,9 @@ new file mode 100644
 index 0000000..26eba15
 --- /dev/null
 +++ b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/peripheral/bebop/DiscoRcReceiver.java
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,184 @@
 +/*
-+ * Disco FPV: the Disco's RC receiver (ARSDK Rc feature) as the RcReceiver
++ * The Disco's RC receiver (ARSDK Rc feature) as the RcReceiver
 + * peripheral.
 + */
 +
@@ -74,7 +74,6 @@ index 0000000..26eba15
 +
 +    @Override
 +    public void onConnected() {
-+        // the Disco has the receiver input; quad Bebops don't
 +        if (mDeviceController.getDevice().getModel() == Drone.Model.DISCO) {
 +            mRc.publish();
 +        }
@@ -226,7 +225,7 @@ index 0000000..e75b03c
 +++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/device/peripheral/RcReceiver.java
 @@ -0,0 +1,189 @@
 +/*
-+ * Disco FPV: the Disco's receiver for a hobby radio (S.BUS or SUMD on the
++ * The Disco's receiver for a hobby radio (S.BUS or SUMD on the
 + * C.H.U.C.K.), from the ARSDK Rc feature, which the Disco's flight program
 + * handles but GroundSdk had no peripheral for.
 + */
@@ -421,7 +420,7 @@ index 0000000..06ab7c4
 +++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/device/peripheral/RcReceiverCore.java
 @@ -0,0 +1,341 @@
 +/*
-+ * Disco FPV: core class for the RcReceiver peripheral.
++ * Core class for the RcReceiver peripheral.
 + */
 +
 +package com.parrot.drone.groundsdk.internal.device.peripheral;

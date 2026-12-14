@@ -24,7 +24,7 @@ index 6cf9d04..be3927d 100644
      }
  
 +    /**
-+     * Disco FPV: zooms the video inside the lenses. Above 1 the picture is
++     * Zooms the video inside the lenses. Above 1 the picture is
 +     * bigger and its edges may be cut by the render area.
 +     *
 +     * @param zoom the zoom factor, 1 (the default) for the lens model's own scale
@@ -34,7 +34,7 @@ index 6cf9d04..be3927d 100644
 +    }
 +
 +    /**
-+     * Disco FPV: render counters since the view started, for diagnosis: GL
++     * Render counters since the view started, for diagnosis: GL
 +     * frames drawn and the nanoseconds spent in them on the GL thread, then
 +     * overlay draws and the nanoseconds spent in them on the main thread.
 +     *
@@ -44,7 +44,7 @@ index 6cf9d04..be3927d 100644
 +        mRenderer.getRenderStats(out);
 +    }
 +
-     /** Disco FPV: the current stream renderer, for its frame count; main thread. */
+     /** The current stream renderer, for its frame count; main thread. */
      @Nullable
      private GlRenderSink.Renderer mCountedRenderer;
 @@ -599,13 +620,20 @@ public final class GsdkHmdView extends FrameLayout {
@@ -76,15 +76,15 @@ index f756a99..5612c5d 100644
       *
       * @param geometry rendering geometry data
       */
-+    /** Disco FPV: video zoom, 1 for the lens model's own scale. */
++    /** Video zoom, 1 for the lens model's own scale. */
 +    private float mZoom = 1;
 +
-+    /** Disco FPV: texture scale before the zoom, from the last {@link #resize}. */
++    /** Texture scale before the zoom, from the last {@link #resize}. */
 +    private float mBaseTexScaleX = 1;
 +    private float mBaseTexScaleY = 1;
 +
 +    /**
-+     * Disco FPV: zooms the video inside the lens: above 1 the picture is
++     * Zooms the video inside the lens: above 1 the picture is
 +     * bigger, and its edges may be cut by the render area. GL thread.
 +     *
 +     * @param zoom the zoom factor, 1 for none
@@ -117,7 +117,7 @@ index 5de52b1..2614c2d 100644
      @Nullable
      private Surface mOverlaySurface;
  
-+    /** Disco FPV: video zoom inside the lenses; GL thread. */
++    /** Video zoom inside the lenses; GL thread. */
 +    private float mZoom = 1;
 +
 +    private volatile long mGlFrames;
@@ -230,7 +230,7 @@ index 5de52b1..2614c2d 100644
 +        }
 +    }
 +
-+    /** Disco FPV: draws the overlay; {@link #withOverlayCanvas} times it. */
++    /** Draws the overlay; {@link #withOverlayCanvas} times it. */
 +    private void drawOverlay(@NonNull Consumer<Canvas> canvasClient) {
  
          Canvas canvas;
@@ -271,7 +271,7 @@ index 5de52b1..2614c2d 100644
      }
  
 +    /**
-+     * Disco FPV: runs {@code runnable} on the GL thread, then draws a frame.
++     * Runs {@code runnable} on the GL thread, then draws a frame.
 +     * The view draws on demand (a new stream frame, a new overlay picture, a
 +     * change of settings), not at the display's refresh rate.
 +     *
@@ -285,7 +285,7 @@ index 5de52b1..2614c2d 100644
 +    }
 +
 +    /**
-+     * Disco FPV: zooms the video inside the lenses; main thread.
++     * Zooms the video inside the lenses; main thread.
 +     *
 +     * @param zoom the zoom factor, 1 for the lens model's own scale
 +     */
@@ -298,13 +298,13 @@ index 5de52b1..2614c2d 100644
 +        });
 +    }
 +
-+    /** Disco FPV: draws a frame on the GL thread soon; any thread. */
++    /** Draws a frame on the GL thread soon; any thread. */
 +    final void requestFrame() {
 +        requestRender();
 +    }
 +
 +    /**
-+     * Disco FPV: render counters since the renderer started, for diagnosis:
++     * Render counters since the renderer started, for diagnosis:
 +     * GL frames drawn and the time spent in them on the GL thread, overlay
 +     * draws and the time spent in them on the main thread.
 +     *
@@ -329,7 +329,7 @@ index 5de52b1..2614c2d 100644
 +    }
 +
 +    /**
-+     * Disco FPV: runs the GL thread at a high priority, so a video frame is
++     * Runs the GL thread at a high priority, so a video frame is
 +     * drawn as soon as it is ready: the audio priority if the system allows
 +     * it to the app, else the urgent display one.
 +     */
@@ -358,7 +358,7 @@ index b16a7c2..61b5ada 100644
          boolean renderFrame();
  
 +        /**
-+         * Disco FPV: sets code to run as soon as a frame is ready, on the
++         * Sets code to run as soon as a frame is ready, on the
 +         * stream's own thread, before {@link Callback#onFrameReady} reaches
 +         * the main thread. It must be quick and thread safe, such as asking
 +         * a GL view for a draw. Kept across {@link #start}. Any thread.
@@ -369,7 +369,7 @@ index b16a7c2..61b5ada 100644
 +        }
 +
          /**
-          * Disco FPV: number of distinct frames rendered so far; still while the
+          * Number of distinct frames rendered so far; still while the
           * same frame is rendered again (a frozen stream). Any thread.
 diff --git a/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSinkCore.java b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/stream/GlRenderSinkCore.java
 index 2372582..14e68ad 100644
@@ -387,7 +387,7 @@ index 2372582..14e68ad 100644
                      overlayer == null ? null : newOverlayerCallback(overlayer));
          }
  
-+        /** Disco FPV: see {@link #setFrameReadyHook}. */
++        /** See {@link #setFrameReadyHook}. */
 +        @Nullable
 +        private volatile Runnable mFrameReadyHook;
 +
@@ -412,7 +412,7 @@ index 93542d5..e154519 100644
           */
          protected abstract void onSurfaceDestroyed();
 +
-+        /** Disco FPV: asks for a frame to be drawn, in render-when-dirty mode; any thread. */
++        /** Asks for a frame to be drawn, in render-when-dirty mode; any thread. */
 +        protected final void requestRender() {
 +            GlView view = mView;
 +            if (view != null) {
@@ -430,12 +430,12 @@ index c258471..6031228 100644
      @Nullable
      private volatile PompLoop mPomp;
  
-+    /** Disco FPV: run on the POMP thread as soon as a frame is ready; null if none. */
++    /** Run on the POMP thread as soon as a frame is ready; null if none. */
 +    @Nullable
 +    private volatile Runnable mFrameReadyHook;
 +
 +    /**
-+     * Disco FPV: sets code to run as soon as a frame is ready, on the POMP
++     * Sets code to run as soon as a frame is ready, on the POMP
 +     * thread, before the main thread is told. It lets a view ask for a draw
 +     * without waiting for the main thread. It must be quick and thread safe.
 +     *

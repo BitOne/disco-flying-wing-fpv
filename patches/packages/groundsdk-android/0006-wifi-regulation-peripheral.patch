@@ -22,8 +22,8 @@ diff --git a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/de
 @@ -134,6 +135,7 @@
                  new AnafiMagnetometer(this),
                  new DiscoPitot(this),
-                 new DiscoRcReceiver(this), // Disco FPV
-+                new DiscoWifiRegulation(this), // Disco FPV
+                 new DiscoRcReceiver(this),
++                new DiscoWifiRegulation(this),
                  new DiscoFlightTuning(this),
                  new AnafiSystemInfo(this),
                  new AnafiBeeper(this),
@@ -33,7 +33,7 @@ new file mode 100644
 +++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/device/peripheral/WifiRegulation.java
 @@ -0,0 +1,71 @@
 +/*
-+ * Disco FPV: the Wi-Fi regulation of a Bebop family drone (Disco).
++ * The Wi-Fi regulation of a Bebop family drone (Disco).
 + */
 +
 +package com.parrot.drone.groundsdk.device.peripheral;
@@ -109,7 +109,7 @@ new file mode 100644
 +++ b/groundsdk/src/main/java/com/parrot/drone/groundsdk/internal/device/peripheral/WifiRegulationCore.java
 @@ -0,0 +1,110 @@
 +/*
-+ * Disco FPV: core class for the WifiRegulation peripheral.
++ * Core class for the WifiRegulation peripheral.
 + */
 +
 +package com.parrot.drone.groundsdk.internal.device.peripheral;
@@ -222,9 +222,9 @@ diff --git a/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/pe
 new file mode 100644
 --- /dev/null
 +++ b/arsdkengine/src/main/java/com/parrot/drone/groundsdk/arsdkengine/peripheral/bebop/DiscoWifiRegulation.java
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,93 @@
 +/*
-+ * Disco FPV: the Disco's Wi-Fi country and outdoor setting as the
++ * The Disco's Wi-Fi country and outdoor setting as the
 + * WifiRegulation peripheral.
 + */
 +
@@ -255,7 +255,6 @@ new file mode 100644
 +
 +            @Override
 +            public boolean setCountry(@NonNull String code) {
-+                // a chosen country only holds with the automatic choice off
 +                return sendCommand(ArsdkFeatureCommon.Settings.encodeAutoCountry(0))
 +                       && sendCommand(ArsdkFeatureCommon.Settings.encodeCountry(code));
 +            }
